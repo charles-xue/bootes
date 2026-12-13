@@ -72,11 +72,18 @@ app.get('/result', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/result.html'));
 });
 
-// Health check（含 DB 连通性、订单积压、通道健康度，便于监控接入）
+// Health check：公开请求只返回最小探活信息（避免泄露积压/通道等内部数据）；
+// 携带管理员 Bearer token 时返回完整快照，供运维监控接入。
 app.get('/health', (req, res) => {
   try {
-    const snapshot = db.getHealthSnapshot();
-    res.json({ status: 'ok', timestamp: new Date().toISOString(), ...snapshot });
+    const base = { status: 'ok', timestamp: new Date().toISOString() };
+    const auth = req.headers.authorization;
+    const token = auth?.startsWith('Bearer ') ? auth.slice(7) : null;
+    const session = token ? db.getSession(token) : null;
+    if (session && session.role === 'admin') {
+      return res.json({ ...base, ...db.getHealthSnapshot() });
+    }
+    return res.json(base);
   } catch (error) {
     res.status(503).json({ status: 'error', error: error.message });
   }

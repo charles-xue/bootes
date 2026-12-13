@@ -113,7 +113,7 @@ node server.js
 |------|------|
 | `GET /api/admin/analytics?days=7` | 按日趋势 + 商品分布 + 通道健康度 |
 | `GET /api/admin/orders/:orderId/events` | 订单状态流转审计轨迹 |
-| `GET /health` | DB 连通性、积压订单数、活跃/健康通道数 |
+| `GET /health` | 最小探活（公开）；带管理员 token 时附带 DB/积压/通道健康快照 |
 
 ### 幂等提交
 

@@ -88,3 +88,34 @@ Bootes 的"幂等领取 + 失败退卡 + 僵尸单回收"在竞品里对应 one-
 - **AGPL-3.0**（new-api）、**LGPL-3.0**（sub2api）：若直接复制其代码会触发开源义务；本项目只吸收业务模型。
 - **无 LICENSE**（sub2api-relay）：保留所有权利，**禁止复制代码**，仅参考字段设计与业务点。
 - one-api(MIT)、subscription-redeemer(MIT)、batch-redeem(Apache-2.0)：许可宽松，但仍只借鉴不复制。
+
+---
+
+## 七、新一轮业务机会扫描（余额增长 / 留存视角）
+
+上一轮聚焦"交易闭环"，这一轮换视角看**留存与复购**。机会按「价值 × 可落地性 × 风险」排序。
+
+### 7.1 已落地：额度提醒闭环 ✅
+
+- **断点**：`usage-ledger` 已在额度进入 low/exhausted 时产生 `usage_events`，但事件**只进管理员告警列表**，从不触达用户——用户不会收到续费信号，复购链路断裂。
+- **竞品做法**：new-api 的 `ClaimWalletQuotaReminder` 用一次性闩锁（Redis SetNX / 内存 LoadOrStore）提醒低余额，恢复后 rearm，避免骚扰。
+- **实现**（commit `1ca1965`）：`services/reminder-store.js`（独立 DB）+ `routes/reminders.js`。按 `usage_events.id` 去重即天然实现"通知一次 + 恢复后新事件可再通知"；用户可配阈值(10/20/30/50%)、渠道（站内/Telegram/邮件 webhook）、开关；通知 payload 带 `action:'renew'` + `renew_path:'/account'` 引导一键续费。account.html 增设"额度提醒"卡。全量 147 测试通过，HTTP 冒烟验证鉴权。
+- **为何这是最高价值**：数据链路（事件 + 通知渠道 + 续费能力）全部现成，只差串联；直接作用于复购，且零资金风险。
+
+### 7.2 候选：订阅自动续费（钱包余额扣款）
+
+- **价值**：订阅制标配（new-api 有 `subscription_reset_task`），到期自动用钱包余额续期可显著降低流失。
+- **可行性**：`commerce.subscribe(userId, planCode)` 已能原子扣款 + 建订阅，底层齐备。
+- **风险 / 暂缓原因**：① 自动扣用户余额属资金操作，需明确的授权、可撤销、失败通知、对账，草率上线风险高；② 与并行会话正在演进的 commerce 域强耦合，易产生双重真相源。**结论：先做"到期前提醒 + 一键续费"（已由 7.1 的通知能力覆盖），待产品层面确认授权与风控后再做自动扣款。**
+
+### 7.3 候选：API Playground / 开发者调试台
+
+- **价值**：对接 One API 的中转站，用户买 key 后最需要"能立刻试调用"；竞品 new-api 有 `controller/playground.go`。可降低 support 成本、提升转化。
+- **可行性**：one-api 自带 `/v1/chat/completions` 与 swagger；做一个只读调试页（填 key → 选模型 → 发请求 → 看流式返回）即可。
+- **风险 / 暂缓原因**：偏工具而非交易/收入主链；且与并行会话刚加的 OAuth 中继网关（`/api/relay-admin`、`relay-gateway.js`）能力重叠，需先确认边界。列为下一轮候选。
+
+### 7.4 已具备，无需重做
+
+- **工单系统**：README 已记录由独角数卡内置，redeem 层不重复建设。
+- **OAuth 订阅中继网关**：并行会话已落地（`services/relay-store.js` + `oauth-core.js` + `relay-gateway.js`），账号池/网关 key/反代/用量已覆盖。
+- **公告系统**：仍判定弱相关（见第五节）。

@@ -86,4 +86,13 @@ test('server.js 挂载业务路由与用量定时同步', () => {
   const server = fs.readFileSync(SERVER, 'utf8');
   assert.match(server, /app\.use\('\/api\/business'/);
   assert.match(server, /usageSync\.syncUsage\(db\)/);
+  assert.match(server, /app\.use\('\/api\/inventory'/);
+});
+
+test('管理后台提供卡密库存入口并调用库存接口', () => {
+  const html = read('admin.html');
+  assert.match(html, /function loadInventory/);
+  assert.match(html, /function exportInventory/);
+  assert.match(html, /fetch\('\/api\/inventory\/codes\?'/);
+  assert.match(html, /fetch\('\/api\/inventory\/export\.csv\?'/);
 });

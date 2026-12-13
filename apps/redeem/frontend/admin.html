@@ -351,6 +351,21 @@
         </div>
       </div>
       <div class="card" style="margin-top: 16px;">
+        <div class="card-title">卡密库存（按状态/商品筛选 · CSV 导出）</div>
+        <div id="inventorySummary" class="text-sm text-gray-400 mb-3">加载中...</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <select id="invStatus"><option value="">全部状态</option><option value="unused">未使用</option><option value="used">已使用</option></select>
+          <input id="invType" placeholder="商品类型" style="width:140px">
+          <button onclick="loadInventory()">筛选</button>
+          <button onclick="exportInventory()">导出 CSV</button>
+        </div>
+        <table>
+          <thead><tr><th>卡密</th><th>商品</th><th>类型</th><th>价格</th><th>状态</th><th>生成时间</th></tr></thead>
+          <tbody id="inventoryTable"><tr><td colspan="6" class="loading">加载中...</td></tr></tbody>
+        </table>
+        <div id="inventoryPager" class="text-sm text-gray-400 mt-2"></div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
         <div class="card-title">首页展示配置（站点标题/帮助文案 + 公开套餐目录）</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <input id="siteTitle" placeholder="站点标题" style="width:220px">
@@ -462,7 +477,7 @@
       if (tab === 'orders') loadStats();
       if (tab === 'analytics') loadAnalytics();
       if (tab === 'channels') loadChannels();
-      if (tab === 'commerce') loadCommerce();
+      if (tab === 'commerce') { loadCommerce(); loadInventory(); }
     }
     
     // ===== 商务运营 =====
@@ -527,6 +542,53 @@
       } catch (e) {
         console.error('商务运营加载失败', e);
       }
+    }
+
+    // ===== 卡密库存 =====
+    let invPage = 1;
+    async function loadInventory() {
+      try {
+        const status = document.getElementById('invStatus').value;
+        const type = document.getElementById('invType').value.trim();
+        const qs = new URLSearchParams({ page: invPage, limit: 20 });
+        if (status) qs.set('status', status);
+        if (type) qs.set('type', type);
+        const [sumRes, listRes] = await Promise.all([
+          fetch('/api/inventory/summary', { headers: authHeaders() }),
+          fetch('/api/inventory/codes?' + qs, { headers: authHeaders() })
+        ]);
+        const sum = (await sumRes.json()).data || {};
+        const { codes, pagination } = (await listRes.json()).data || {};
+        const byStatus = (sum.byStatus || []).map(x => `${x.status} ${x.n}`).join(' · ');
+        document.getElementById('inventorySummary').textContent = '库存概览：' + (byStatus || '暂无');
+        document.getElementById('inventoryTable').innerHTML = (codes || []).length
+          ? codes.map(c => `<tr>
+              <td class="font-mono text-xs">${c.code}</td>
+              <td>${c.product_name || '-'}</td><td>${c.type || '-'}</td>
+              <td>¥${Number(c.price || 0).toFixed(2)}</td>
+              <td>${c.status}</td>
+              <td>${c.created_at || '-'}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="6" class="loading">暂无卡密</td></tr>';
+        document.getElementById('inventoryPager').textContent =
+          `第 ${pagination?.page || 1}/${pagination?.pages || 1} 页 · 共 ${pagination?.total || 0} 张`;
+      } catch (e) { console.error('库存加载失败', e); }
+    }
+
+    function exportInventory() {
+      const status = document.getElementById('invStatus').value;
+      const type = document.getElementById('invType').value.trim();
+      const qs = new URLSearchParams();
+      if (status) qs.set('status', status);
+      if (type) qs.set('type', type);
+      const token = localStorage.getItem('token');
+      fetch('/api/inventory/export.csv?' + qs, { headers: { Authorization: 'Bearer ' + token } })
+        .then(r => r.blob()).then(b => {
+          const url = URL.createObjectURL(b);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'bootes-codes.csv'; a.click();
+          URL.revokeObjectURL(url);
+        });
     }
 
     async function pullUsage() {

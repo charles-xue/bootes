@@ -16,6 +16,7 @@ const commerce = require('./services/commerce');
 const notifier = require('./services/notifier');
 const { wireAutoIssue } = require('./services/auto-issue');
 const createBusinessRouter = require('./routes/business');
+const createInventoryRouter = require('./routes/inventory');
 const business = require('./services/business-store');
 const db = require('./db');
 
@@ -89,6 +90,8 @@ app.use('/api/commerce', createCommerceRouter({ db, requireAuth }));
 app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requireAdmin }));
 // 运营展示 + 充值续费（套餐目录/站点配置/已有令牌续费）
 app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requireAdmin }));
+// 卡密库存：筛选/分页/汇总/CSV 导出
+app.use('/api/inventory', createInventoryRouter({ db, requireAuth, requireAdmin }));
 wireAutoIssue(db);
 
 // Serve frontend pages

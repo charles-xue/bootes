@@ -60,6 +60,7 @@
   </style>
   <link rel="stylesheet" href="/visual-polish.css"> <!-- 公共视觉精修层，删此行即回滚 -->
   <link rel="stylesheet" href="/refined.css"> <!-- 克制中性风皮肤，删此行即回滚 -->
+  <link rel="stylesheet" href="/console.css"> <!-- 工作台风格增强，删此行即回滚 -->
   <script src="/shoelace-enhance.js"></script> <!-- 组件库渐进增强，删此行即回滚 -->
 </head>
 <body class="text-white">
@@ -80,22 +81,22 @@
     </div>
   </nav>
 
-  <div class="min-h-screen flex flex-col items-center justify-center p-4 pt-20">
-    <!-- Logo & Title -->
-    <div class="text-center mb-12">
-      <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-green-400 to-green-600 mb-6">
-        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-        </svg>
+  <main class="bootes-page">
+    <section class="bootes-hero">
+      <div class="bootes-kicker">Redeem workspace</div>
+      <h1 class="bootes-title">卡密兑换，进入统一工作台</h1>
+      <p class="bootes-subtitle">在这里验证卡密、提交凭证并跟踪充值结果。左侧完成兑换，右侧查看流程与套餐；需要管理订单或查看商业全貌时，可以直接进入后台和统一工作台。</p>
+      <div class="bootes-badges">
+        <span class="bootes-badge">安全验证</span>
+        <span class="bootes-badge">自动充值</span>
+        <span class="bootes-badge">订单可追踪</span>
+        <a class="bootes-portal-link" href="/portal">进入统一工作台 →</a>
       </div>
-      <h1 class="text-4xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">
-        卡密兑换中心
-      </h1>
-      <p class="text-gray-400 mt-2">安全兑换 · 自动处理 · 快速到账</p>
-    </div>
+    </section>
 
+    <div class="bootes-main-grid">
     <!-- Main Card -->
-    <div class="w-full max-w-md">
+    <div class="w-full bootes-stage">
       <div class="glass rounded-2xl p-8">
         <!-- Step Indicator -->
         <div class="flex items-center justify-center mb-8">
@@ -174,57 +175,44 @@
         </div>
       </div>
 
-      <!-- Steps Guide -->
-      <div class="mt-8 glass rounded-xl p-6">
-        <h3 class="text-lg font-semibold mb-4">兑换流程</h3>
-        <div class="space-y-4">
-          <div class="flex items-start gap-4">
-            <div class="w-8 h-8 rounded-lg bg-green-500/20 flex items-center justify-center flex-shrink-0">
-              <span class="text-green-400 font-bold">1</span>
-            </div>
-            <div>
-              <h4 class="font-medium">验证卡密</h4>
-              <p class="text-sm text-gray-400">输入您购买到的 CDK 卡密</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-4">
-            <div class="w-8 h-8 rounded-lg bg-gray-700 flex items-center justify-center flex-shrink-0">
-              <span class="text-gray-400 font-bold">2</span>
-            </div>
-            <div>
-              <h4 class="font-medium text-gray-400">提交凭证</h4>
-              <p class="text-sm text-gray-500">获取 Session 并提交账号信息</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-4">
-            <div class="w-8 h-8 rounded-lg bg-gray-700 flex items-center justify-center flex-shrink-0">
-              <span class="text-gray-400 font-bold">3</span>
-            </div>
-            <div>
-              <h4 class="font-medium text-gray-400">自动充值</h4>
-              <p class="text-sm text-gray-500">系统自动完成充值，快速到账</p>
-            </div>
-          </div>
+      </div>
+
+      <div class="bootes-panel" style="margin-top:16px;">
+        <h3>商业闭环</h3>
+        <p>卡密兑换只是交付链路中的一环。完成兑换后，可在用户中心查看令牌，在运营趋势里查看订单与成本，在统一工作台进入全部产品。</p>
+        <div class="bootes-badges">
+          <span class="bootes-badge">卡密验证</span>
+          <span class="bootes-badge">令牌发放</span>
+          <span class="bootes-badge">用量审计</span>
+          <a class="bootes-portal-link" href="/portal">查看全局 →</a>
         </div>
       </div>
 
-      <!-- Footer -->
-      <div class="mt-8 text-center text-gray-500 text-sm">
-        <p id="footerHelp">如有疑问，请联系客服</p>
-      </div>
-
-      <!-- 公开套餐目录（后台可配置） -->
-      <div class="mt-10 w-full max-w-3xl">
-        <h3 class="text-lg font-semibold text-center mb-4 text-gray-300">可选套餐</h3>
-        <div id="inviteDiscountBox" class="hidden mb-4 flex gap-2 items-center justify-center">
-          <input id="inviteCodeInput" placeholder="输入好友邀请码立减" class="bg-slate-800 rounded-lg px-3 py-2 text-sm" />
-          <button onclick="previewWithInvite()" class="btn text-sm">计算优惠价</button>
-          <span id="invitePreviewMsg" class="text-xs text-gray-400"></span>
+      <aside class="bootes-side">
+        <div class="bootes-panel">
+          <h3>兑换流程</h3>
+          <div class="bootes-step"><b>1</b><div><strong>验证卡密</strong><span>输入您购买到的 CDK 卡密</span></div></div>
+          <div class="bootes-step"><b>2</b><div><strong>提交凭证</strong><span>获取 Session 并提交账号信息</span></div></div>
+          <div class="bootes-step"><b>3</b><div><strong>自动充值</strong><span>系统自动完成充值，快速到账</span></div></div>
         </div>
-        <div id="planCatalog" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
-      </div>
+
+        <div class="bootes-panel">
+          <h3>可选套餐</h3>
+          <p>套餐由后台配置，购买卡密后即可在此兑换。</p>
+          <div id="inviteDiscountBox" class="hidden mt-4 flex gap-2 items-center">
+            <input id="inviteCodeInput" placeholder="输入好友邀请码立减" class="bg-slate-800 rounded-lg px-3 py-2 text-sm" />
+            <button onclick="previewWithInvite()" class="btn text-sm">计算优惠价</button>
+            <span id="invitePreviewMsg" class="text-xs text-gray-400"></span>
+          </div>
+          <div id="planCatalog" class="mt-4 grid grid-cols-1 gap-2"></div>
+        </div>
+
+        <div class="bootes-panel">
+          <p id="footerHelp">如有疑问，请联系客服</p>
+        </div>
+      </aside>
     </div>
-  </div>
+  </main>
 
   <script>
     let verifiedCode = null;

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bootes 统一工作台</title>
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: rgba(20, 25, 36, 0.86);
+      --surface-2: rgba(28, 34, 48, 0.78);
+      --line: rgba(148, 163, 184, 0.16);
+      --line-strong: rgba(148, 163, 184, 0.3);
+      --text: #eef2f7;
+      --muted: #8d99ac;
+      --accent: #39d98a;
+      --accent-2: #54a8ff;
+      --warn: #f6c76b;
+      --danger: #ff6b7a;
+      --radius: 18px;
+      --shadow: 0 24px 70px -38px rgba(0, 0, 0, 0.9);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 560px at 85% -10%, rgba(57, 217, 138, 0.12), transparent 62%),
+        radial-gradient(760px 520px at -5% 28%, rgba(84, 168, 255, 0.1), transparent 58%),
+        linear-gradient(180deg, #0a0e17 0%, var(--bg) 100%);
+      background-attachment: fixed;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+    .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 26px 20px;
+      border-right: 1px solid var(--line);
+      background: rgba(8, 11, 18, 0.72);
+      backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      background: linear-gradient(145deg, rgba(57,217,138,0.28), rgba(84,168,255,0.18));
+      border: 1px solid rgba(57,217,138,0.35);
+      color: var(--accent);
+    }
+    .brand-name { font-size: 16px; font-weight: 750; letter-spacing: 0.08em; }
+    .brand-sub { margin-top: 3px; font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+
+    .nav-label { font-size: 10px; color: #68758a; letter-spacing: 0.16em; text-transform: uppercase; margin: 0 0 10px 10px; }
+    .nav { display: flex; flex-direction: column; gap: 5px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      color: var(--muted);
+      font-size: 13px;
+      transition: 0.18s ease;
+    }
+    .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.045); }
+    .nav-item.active { color: var(--text); background: rgba(57,217,138,0.1); border: 1px solid rgba(57,217,138,0.18); }
+    .nav-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.75; }
+    .sidebar-foot { margin-top: auto; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,0.025); }
+    .sidebar-foot strong { display: block; font-size: 12px; margin-bottom: 6px; }
+    .sidebar-foot span { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+    .main { min-width: 0; padding: 30px 36px 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; }
+    .crumb { font-size: 12px; color: var(--muted); }
+    .crumb b { color: var(--text); font-weight: 600; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .clock { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .session-chip {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .session-chip.online { color: var(--accent); border-color: rgba(57,217,138,0.25); }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.7fr);
+      gap: 30px;
+      padding: 34px;
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: linear-gradient(135deg, rgba(29, 38, 54, 0.88), rgba(15, 20, 30, 0.88));
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      right: -120px;
+      top: -160px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(57,217,138,0.18), transparent 68%);
+      pointer-events: none;
+    }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; }
+    .eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--accent); }
+    .hero h1 { margin: 16px 0 12px; font-size: clamp(28px, 3.2vw, 44px); line-height: 1.12; letter-spacing: -0.03em; }
+    .hero p { margin: 0; max-width: 680px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid var(--line-strong);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(57,217,138,0.45); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #062015; }
+    .hero-panel {
+      align-self: stretch;
+      padding: 20px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(8, 12, 20, 0.52);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+    }
+    .hero-panel-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .hero-panel-row span { color: var(--muted); font-size: 12px; }
+    .hero-panel-row strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+    .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px rgba(57,217,138,0.12); display: inline-block; }
+
+    .section { margin-top: 30px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
+    .section-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+    .section-head p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .ghost-btn { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 9px; padding: 8px 12px; font-size: 12px; cursor: pointer; }
+    .ghost-btn:hover { color: var(--text); border-color: var(--line-strong); }
+
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .kpi, .card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .kpi { padding: 18px; }
+    .kpi-label { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .kpi-label i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); opacity: 0.8; }
+    .kpi-value { margin-top: 12px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-hint { margin-top: 7px; font-size: 11px; color: #6f7c90; }
+
+    .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .product {
+      position: relative;
+      padding: 20px;
+      overflow: hidden;
+      transition: 0.2s ease;
+    }
+    .product:hover { transform: translateY(-3px); border-color: rgba(57,217,138,0.32); }
+    .product-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .product-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #dff8ea;
+      background: rgba(57,217,138,0.1);
+      border: 1px solid rgba(57,217,138,0.18);
+    }
+    .product:nth-child(2) .product-icon { color: #d8ecff; background: rgba(84,168,255,0.1); border-color: rgba(84,168,255,0.2); }
+    .product:nth-child(3) .product-icon { color: #f8e1ff; background: rgba(192,132,252,0.1); border-color: rgba(192,132,252,0.2); }
+    .product:nth-child(4) .product-icon { color: #ffe9c9; background: rgba(246,199,107,0.1); border-color: rgba(246,199,107,0.2); }
+    .product:nth-child(5) .product-icon { color: #d7fff1; background: rgba(57,217,138,0.13); }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.025);
+    }
+    .status i { width: 6px; height: 6px; border-radius: 50%; background: #6b7688; }
+    .status.online { color: var(--accent); border-color: rgba(57,217,138,0.22); }
+    .status.online i { background: var(--accent); box-shadow: 0 0 8px rgba(57,217,138,0.7); }
+    .status.offline { color: var(--danger); border-color: rgba(255,107,122,0.2); }
+    .status.offline i { background: var(--danger); }
+    .product h3 { margin: 18px 0 6px; font-size: 15px; }
+    .product p { min-height: 40px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 18px; }
+    .tag { padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.045); color: #aab5c6; font-size: 10px; }
+    .product .btn { width: 100%; }
+
+    .lower-grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
+    .card { padding: 22px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .card-head h3 { margin: 0; font-size: 15px; }
+    .card-head span { font-size: 11px; color: var(--muted); }
+    .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .flow-step { position: relative; padding: 14px 10px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,0.025); }
+    .flow-step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: -9px;
+      top: 50%;
+      width: 8px;
+      height: 1px;
+      background: var(--line-strong);
+    }
+    .flow-num { font-size: 10px; color: var(--accent); letter-spacing: 0.12em; }
+    .flow-step strong { display: block; margin-top: 8px; font-size: 12px; }
+    .flow-step span { display: block; margin-top: 5px; font-size: 10px; color: var(--muted); line-height: 1.5; }
+    .quick-list { display: flex; flex-direction: column; gap: 8px; }
+    .quick-link {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.025);
+      font-size: 12px;
+      transition: 0.16s ease;
+    }
+    .quick-link:hover { border-color: rgba(57,217,138,0.3); color: var(--accent); }
+    .quick-link span { color: var(--muted); font-size: 11px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); font-size: 12px; }
+    th { color: var(--muted); font-weight: 500; font-size: 11px; }
+    td { color: #d7dde7; }
+    .pill { padding: 3px 8px; border-radius: 999px; font-size: 10px; background: rgba(255,255,255,0.06); color: var(--muted); }
+    .pill.completed { background: rgba(57,217,138,0.1); color: var(--accent); }
+    .pill.failed { background: rgba(255,107,122,0.1); color: var(--danger); }
+    .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 12px; }
+    footer { margin-top: 28px; text-align: center; color: #596577; font-size: 11px; }
+
+    @media (max-width: 1180px) {
+      .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lower-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; flex-direction: row; align-items: center; gap: 14px; padding: 16px; overflow-x: auto; }
+      .nav-label, .sidebar-foot { display: none; }
+      .nav { flex-direction: row; }
+      .main { padding: 22px 16px 36px; }
+      .hero { grid-template-columns: 1fr; padding: 24px; }
+      .product-grid, .kpis { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr 1fr; }
+      .flow-step:not(:last-child)::after { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a href="/portal" class="brand">
+        <div class="brand-mark">B</div>
+        <div>
+          <div class="brand-name">BOOTES</div>
+          <div class="brand-sub">商业闭环控制台</div>
+        </div>
+      </a>
+
+      <div>
+        <div class="nav-label">工作区</div>
+        <nav class="nav">
+          <a class="nav-item active" href="/portal"><span class="nav-dot"></span>统一工作台</a>
+          <a class="nav-item" href="/"><span class="nav-dot"></span>卡密兑换</a>
+          <a class="nav-item" href="/account"><span class="nav-dot"></span>我的订单</a>
+          <a class="nav-item" href="/admin"><span class="nav-dot"></span>管理后台</a>
+        </nav>
+      </div>
+
+      <div>
+        <div class="nav-label">运营工具</div>
+        <nav class="nav">
+          <a class="nav-item" href="/stats-trend.html"><span class="nav-dot"></span>运营趋势</a>
+          <a class="nav-item" href="/batch-redeem.html"><span class="nav-dot"></span>批量兑换</a>
+          <a class="nav-item" href="/ops.html"><span class="nav-dot"></span>运营工具箱</a>
+          <a class="nav-item" href="/workspaces"><span class="nav-dot"></span>空间管理</a>
+        </nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <strong>本地演示模式</strong>
+        <span>产品入口指向本机服务。统一登录、套餐权限与用量计费可在此基础上继续接入。</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="crumb">工作区 / <b>统一工作台</b></div>
+        <div class="top-actions">
+          <div class="clock" id="clock">--:--:--</div>
+          <div class="session-chip" id="sessionChip">未登录</div>
+        </div>
+      </div>
+
+      <section class="hero">
+        <div>
+          <div class="eyebrow">One control plane</div>
+          <h1>五款产品，一个入口</h1>
+          <p>把投研、面试、短剧、翻译与商业兑换放进同一个工作台。这里负责查看服务状态、进入产品界面，并沿着订单、卡密、令牌和用量的链路管理商业闭环。</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="/admin">打开管理后台</a>
+            <a class="btn" href="/">进入兑换中心</a>
+            <button class="btn" onclick="loadPortalData(true)">刷新服务状态</button>
+          </div>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-panel-row"><span>产品矩阵</span><strong>05</strong></div>
+          <div class="hero-panel-row"><span>在线服务</span><strong id="onlineCount">--</strong></div>
+          <div class="hero-panel-row"><span>商业链路</span><strong>闭环</strong></div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--muted);font-size:12px;"><span class="pulse"></span>本地工作台运行中</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <h2>运行概况</h2>
+            <p>业务数据需要管理员登录后显示</p>
+          </div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="kpi-label">在线产品 <i></i></div><div class="kpi-value" id="kpiOnline">--</div><div class="kpi-hint">五款本地产品</div></div>
+          <div class="kpi"><div class="kpi-label">总订单 <i></i></div><div class="kpi-value" id="kpiOrders">--</div><div class="kpi-hint">兑换系统累计</div></div>
+          <div class="kpi"><div class="kpi-label">成功订单 <i></i></div><div class="kpi-value" id="kpiSuccess">--</div><div class="kpi-hint">已完成自动充值</div></div>
+          <div class="kpi"><div class="kpi-label">累计收入 <i></i></div><div class="kpi-value" id="kpiRevenue">--</div><div class="kpi-hint">本地订单统计</div></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <h2>产品入口</h2>
+            <p>点击卡片在新标签页打开对应系统</p>
+          </div>
+          <button class="ghost-btn" onclick="loadPortalData(true)">重新检测</button>
+        </div>
+        <div class="product-grid" id="productGrid"></div>
+      </section>
+
+      <section class="section lower-grid">
+        <div class="card">
+          <div class="card-head"><h3>商业闭环</h3><span>从下单到用量回收</span></div>
+          <div class="flow">
+            <div class="flow-step"><div class="flow-num">01</div><strong>商城下单</strong><span>商品与支付入口</span></div>
+            <div class="flow-step"><div class="flow-num">02</div><strong>卡密兑换</strong><span>验证并发起充值</span></div>
+            <div class="flow-step"><div class="flow-num">03</div><strong>自动充值</strong><span>通道处理订单</span></div>
+            <div class="flow-step"><div class="flow-num">04</div><strong>令牌发放</strong><span>One API 额度交付</span></div>
+            <div class="flow-step"><div class="flow-num">05</div><strong>用量回收</strong><span>成本、毛利与审计</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>快捷入口</h3><span>常用后台页面</span></div>
+          <div class="quick-list">
+            <a class="quick-link" href="/admin">订单与卡密管理 <span>打开</span></a>
+            <a class="quick-link" href="/stats-trend.html">运营趋势 <span>打开</span></a>
+            <a class="quick-link" href="/batch-redeem.html">批量兑换 <span>打开</span></a>
+            <a class="quick-link" href="/ops.html">运营工具箱 <span>打开</span></a>
+            <a class="quick-link" href="/account">用户中心 <span>打开</span></a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="card">
+          <div class="card-head"><h3>最近订单</h3><span id="orderHint">登录后可见</span></div>
+          <div id="ordersBox"><div class="empty">管理员登录后显示最近订单。</div></div>
+        </div>
+      </section>
+
+      <footer>Bootes Console · 本地统一工作台 · 产品与业务数据按当前运行环境读取</footer>
+    </main>
+  </div>
+
+  <script>
+    const PRODUCTS = [
+      { id: 'polaris', badge: 'PL', name: 'Polaris 北极星', desc: '全市场量化投研终端，覆盖行情、扫描、回测、因子与基金研究。', tags: ['量化投研', 'A股/基金', '回测'], url: 'http://127.0.0.1:5175/' },
+      { id: 'sirius', badge: 'SI', name: 'Sirius 天狼星', desc: 'AI 面试助手，支持实时答题辅助、模拟面试、题库与雅思口语。', tags: ['AI面试', '语音', '题库'], url: 'http://127.0.0.1:5173/' },
+      { id: 'lyra', badge: 'LY', name: 'Lyra 短剧工坊', desc: '从梗概到成片的短剧创作流水线，内置 mock 生成能力。', tags: ['短剧', '分镜', '成片'], url: 'http://127.0.0.1:5180/' },
+      { id: 'aquila', badge: 'AQ', name: 'Aquila 实时翻译', desc: '低延迟流式翻译、同传房间、术语表与语音实验室。', tags: ['翻译', '同传', '语音'], url: 'http://127.0.0.1:8002/' },
+      { id: 'bootes', badge: 'BO', name: 'Bootes 天鹰座', desc: 'AI 服务商业闭环，承载发卡、兑换、令牌发放与用量审计。', tags: ['商城', '兑换', 'API分发'], url: '/', external: false }
+    ];
+
+    function escapeHtml(value) {
+      const div = document.createElement('div');
+      div.textContent = value ?? '';
+      return div.innerHTML;
+    }
+
+    function renderProducts(statuses) {
+      const statusMap = Object.fromEntries((statuses || []).map(item => [item.id, item]));
+      document.getElementById('productGrid').innerHTML = PRODUCTS.map(product => {
+        const state = statusMap[product.id];
+        const online = state?.status === 'online';
+        const statusText = state ? (online ? '在线' : '离线') : '检测中';
+        const latency = state?.latencyMs != null ? ` · ${state.latencyMs}ms` : '';
+        return `
+          <article class="card product">
+            <div class="product-top">
+              <div class="product-icon">${product.badge}</div>
+              <span class="status ${state ? (online ? 'online' : 'offline') : ''}"><i></i>${statusText}${latency}</span>
+            </div>
+            <h3>${escapeHtml(product.name)}</h3>
+            <p>${escapeHtml(product.desc)}</p>
+            <div class="tags">${product.tags.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}</div>
+            <a class="btn" href="${product.url}" ${product.external === false ? '' : 'target="_blank" rel="noopener"'}>打开系统</a>
+          </article>`;
+      }).join('');
+      const count = (statuses || []).filter(item => item.status === 'online').length;
+      document.getElementById('onlineCount').textContent = `${count} / ${PRODUCTS.length}`;
+      document.getElementById('kpiOnline').textContent = `${count}`;
+    }
+
+    function renderOrders(orders) {
+      const box = document.getElementById('ordersBox');
+      if (!orders?.length) {
+        box.innerHTML = '<div class="empty">暂无订单记录。</div>';
+        return;
+      }
+      box.innerHTML = `
+        <table>
+          <thead><tr><th>订单号</th><th>商品</th><th>账号</th><th>状态</th><th>时间</th></tr></thead>
+          <tbody>${orders.map(order => `
+            <tr>
+              <td>${escapeHtml(order.order_id)}</td>
+              <td>${escapeHtml(order.product_name || order.current_plan || '-')}</td>
+              <td>${escapeHtml(order.account_email || '-')}</td>
+              <td><span class="pill ${escapeHtml(order.status)}">${escapeHtml(order.status)}</span></td>
+              <td>${escapeHtml(order.created_at)}</td>
+            </tr>`).join('')}</tbody>
+        </table>`;
+    }
+
+    function authHeaders() {
+      const token = localStorage.getItem('token');
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    }
+
+    async function loadBusinessData() {
+      const token = localStorage.getItem('token');
+      const chip = document.getElementById('sessionChip');
+      if (!token) {
+        chip.textContent = '未登录';
+        chip.className = 'session-chip';
+        document.getElementById('orderHint').textContent = '登录后可见';
+        return;
+      }
+      try {
+        const me = await fetch('/api/auth/me', { headers: authHeaders() }).then(r => r.json());
+        if (!me.success) throw new Error('unauthorized');
+        const user = me.data.user;
+        chip.textContent = `${user.username} · ${user.role === 'admin' ? '管理员' : '用户'}`;
+        chip.className = 'session-chip online';
+        document.getElementById('orderHint').textContent = '实时数据';
+        if (user.role !== 'admin') return;
+        const stats = await fetch('/api/admin/stats', { headers: authHeaders() }).then(r => r.json());
+        if (!stats.success) return;
+        const data = stats.data.stats || {};
+        document.getElementById('kpiOrders').textContent = Number(data.total_orders || 0);
+        document.getElementById('kpiSuccess').textContent = Number(data.success_orders || 0);
+        document.getElementById('kpiRevenue').textContent = `¥${Number(data.total_amount || 0).toFixed(2)}`;
+        renderOrders(stats.data.recentOrders);
+      } catch (_) {
+        chip.textContent = '会话已过期';
+        chip.className = 'session-chip';
+        document.getElementById('orderHint').textContent = '请重新登录';
+      }
+    }
+
+    async function loadPortalData(force = false) {
+      renderProducts([]);
+      try {
+        const response = await fetch(`/api/portal/status${force ? '?refresh=1' : ''}`);
+        const data = await response.json();
+        renderProducts(data.data || []);
+      } catch (_) {
+        renderProducts([]);
+      }
+      await loadBusinessData();
+    }
+
+    function tickClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    tickClock();
+    setInterval(tickClock, 1000);
+    loadPortalData();
+  </script>
+</body>
+</html>

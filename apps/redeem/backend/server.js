@@ -31,6 +31,9 @@ const createOpsRouter = require('./routes/ops');
 const createStewardRouter = require('./routes/steward');
 const { createPlayground } = require('./services/playground');
 const createPlaygroundRouter = require('./routes/playground');
+const localizationLedger = require('./services/localization-ledger');
+const createLocalizationCostRouter = require('./routes/localization-cost');
+const createRenewalsRouter = require('./routes/renewals');
 const business = require('./services/business-store');
 const reminders = require('./services/reminder-store');
 const usageLedger = require('./services/usage-ledger');
@@ -117,6 +120,8 @@ app.use('/api/admin/channel-selector', requireAuth, requireAdmin, require('./rou
 app.use('/api/admin/batch-redeem', requireAuth, requireAdmin, require('./routes/batch-redeem'));
 // 多维运营统计趋势（自包含 router，管理员鉴权，admin 之前）
 app.use('/api/admin/stats-trend', requireAuth, requireAdmin, require('./routes/stats-trend'));
+// 订阅额度周期重置分析（自包含 router，管理员鉴权，admin 之前）
+app.use('/api/admin/quota-reset', requireAuth, requireAdmin, require('./routes/quota-reset'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
 // 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）
@@ -152,6 +157,9 @@ app.use('/api/ops', createOpsRouter({ requireAuth, requireAdmin }));
 app.use('/api/steward', createStewardRouter({ requireAuth, requireAdmin }));
 const playground = createPlayground({ credentials });
 app.use('/api/playground', createPlaygroundRouter({ requireAuth, playground }));
+app.use('/api/localization-cost', createLocalizationCostRouter({ requireAuth, ledger: localizationLedger }));
+// 自动续费：默认不注入 chargeFn，任何请求都只会 dry-run，不产生真实扣款。
+app.use('/api/renewals', createRenewalsRouter({ requireAuth, requireAdmin }));
 wireAutoIssue(db);
 
 // Serve frontend pages
@@ -179,8 +187,46 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/admin.html'));
 });
 
+app.get('/portal', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/portal.html'));
+});
+
+// 统一工作台：后端代查本机产品状态，避免浏览器跨域限制；10 秒缓存防止频繁探测。
+const PORTAL_PRODUCTS = [
+  { id: 'polaris', name: 'Polaris 量化看板', url: 'http://127.0.0.1:5175/' },
+  { id: 'sirius', name: 'Sirius 面试助手', url: 'http://127.0.0.1:5173/' },
+  { id: 'lyra', name: 'Lyra 短剧工坊', url: 'http://127.0.0.1:5180/' },
+  { id: 'aquila', name: 'Aquila 实时翻译', url: 'http://127.0.0.1:8002/health' },
+  { id: 'bootes', name: 'Bootes 兑换中心', url: 'http://127.0.0.1:3000/health' }
+];
+let portalStatusCache = { at: 0, data: [] };
+app.get('/api/portal/status', async (req, res) => {
+  if (Date.now() - portalStatusCache.at < 10_000) {
+    return res.json({ success: true, data: portalStatusCache.data, cached: true });
+  }
+  const data = await Promise.all(PORTAL_PRODUCTS.map(async (product) => {
+    const started = Date.now();
+    try {
+      const response = await fetch(product.url, { signal: AbortSignal.timeout(2500) });
+      return { ...product, status: response.ok ? 'online' : 'offline', latencyMs: Date.now() - started };
+    } catch (_) {
+      return { ...product, status: 'offline', latencyMs: null };
+    }
+  }));
+  portalStatusCache = { at: Date.now(), data };
+  res.json({ success: true, data, cached: false });
+});
+
 app.get('/workspaces', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/workspaces.html'));
+});
+
+app.get('/playground', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/playground.html'));
+});
+
+app.get('/renewals', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/renewals.html'));
 });
 
 // Health check：公开请求只返回最小探活信息（避免泄露积压/通道等内部数据）；

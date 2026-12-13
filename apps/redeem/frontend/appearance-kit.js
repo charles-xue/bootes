@@ -37,6 +37,14 @@
   ]
 
   var DEFAULTS = { bg: 'default', fx: 'none', bi: 70, ei: 70 }
+  // 一键搭配：每套预设组合背景、动效与两项强度
+  var PRESETS = [
+    { id: 'pure',   label: '原样',     bg: 'default',  fx: 'none',    bi: 70, ei: 70 },
+    { id: 'aurora', label: '极光灵感', bg: 'aurora',   fx: 'glow',    bi: 82, ei: 72 },
+    { id: 'cosmos', label: '深空沉浸', bg: 'nebula',   fx: 'sparkle', bi: 90, ei: 85 },
+    { id: 'tech',   label: '科技律动', bg: 'grid',     fx: 'ripple',  bi: 78, ei: 80 },
+    { id: 'dusk',   label: '暖光暮色', bg: 'twilight', fx: 'trail',   bi: 74, ei: 68 }
+  ]
   function clampInt(v, d) {
     var n = parseInt(v, 10)
     return isNaN(n) ? d : Math.max(0, Math.min(100, n))
@@ -132,6 +140,23 @@
       '.ap-foot{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:13px;border-top:1px solid var(--ap-a-12);font-size:10px;opacity:.65}',
       '.ap-reset{border:1px solid var(--ap-a-28);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font-size:10px;cursor:pointer;opacity:.9}',
       '.ap-reset:hover{background:var(--ap-a-12);opacity:1}',
+      '.ap-code-toggle{border:0;background:transparent;color:var(--ap-a);cursor:pointer;font-size:10px;padding:4px 6px;border-radius:6px;text-decoration:underline dotted;text-underline-offset:2px}',
+      '.ap-code-toggle:hover{background:var(--ap-a-12)}',
+      '.ap-code{display:none;margin-top:10px;padding:10px;border-radius:10px;background:' + (cfg.mode === 'light' ? 'rgba(15,23,42,.04)' : 'rgba(255,255,255,.05)') + '}',
+      '.ap-code.open{display:block}',
+      '.ap-code-tip{font-size:9.5px;opacity:.6;line-height:1.5;margin-bottom:7px}',
+      '.ap-code-row{display:flex;gap:6px}',
+      '.ap-code-input{flex:1;min-width:0;border:1px solid var(--ap-a-28);border-radius:8px;padding:7px 9px;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:transparent;color:inherit;outline:none}',
+      '.ap-code-input:focus{border-color:var(--ap-a)}',
+      '.ap-code-btn{border:1px solid var(--ap-a-28);background:var(--ap-a-12);color:inherit;border-radius:8px;padding:0 10px;font-size:10px;cursor:pointer;white-space:nowrap;transition:background .18s}',
+      '.ap-code-btn:hover{background:var(--ap-a-28)}',
+      '.ap-code-msg{font-size:9.5px;min-height:12px;margin-top:6px;opacity:.85}',
+      '.ap-code-msg.ok{color:#16a34a}',
+      '.ap-code-msg.err{color:#ef4444}',
+      '.ap-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}',
+      '.ap-preset{flex:1;min-width:0;border:1px solid var(--ap-a-28);background:transparent;color:inherit;border-radius:9px;padding:8px 3px;font-size:10px;cursor:pointer;transition:transform .18s,background .18s,border-color .18s;white-space:nowrap;opacity:.82}',
+      '.ap-preset:hover{background:var(--ap-a-12);opacity:1;transform:translateY(-1px)}',
+      '.ap-preset[aria-pressed="true"]{border-color:var(--ap-a);background:var(--ap-a-12);color:var(--ap-a);font-weight:700;opacity:1;box-shadow:0 0 0 1px var(--ap-a-28) inset}',
       '@media (prefers-reduced-motion: reduce){.ap-launch,.ap-bg,.ap-bg *{animation:none !important}.ap-panel,.ap-opt,.ap-launch{transition:none !important}}'
     ].join('\n')
   }
@@ -237,6 +262,39 @@
     else if (state.fx === 'ripple') rings.push({ x: e.clientX, y: e.clientY, life: 1, gain: gain })
   }, { passive: true })
 
+  function encodeState(v) {
+    return 'ap1:' + v.bg + '.' + v.fx + '.' + v.bi + '.' + v.ei
+  }
+  function decodeState(text) {
+    var t = String(text || '').trim()
+    if (t.indexOf('ap1:') !== 0) return null
+    var parts = t.slice(4).split('.')
+    if (parts.length !== 4) return null
+    var bg = parts[0], fx = parts[1]
+    if (!valid(bg, BACKGROUNDS) || !valid(fx, EFFECTS)) return null
+    return { bg: bg, fx: fx, bi: clampInt(parts[2], 70), ei: clampInt(parts[3], 70) }
+  }
+  function copyText(text, cb) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { cb(true) }, function () { fallback() })
+      } else fallback()
+    } catch (e) { fallback() }
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea')
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'
+        document.body.appendChild(ta); ta.select()
+        var ok = document.execCommand('copy')
+        document.body.removeChild(ta)
+        cb(!!ok)
+      } catch (e) { cb(false) }
+    }
+  }
+  function presetById(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i]
+    return null
+  }
   function apply() {
     document.documentElement.setAttribute('data-ap-bg', state.bg)
     if (state.bg === 'default') { bg.hidden = true }
@@ -248,6 +306,11 @@
       var group = el.getAttribute('data-group')
       el.setAttribute('aria-pressed', String(state[group] === el.getAttribute('data-value')))
     })
+    document.querySelectorAll('.ap-preset').forEach(function (el) {
+      var pr = presetById(el.getAttribute('data-preset'))
+      var match = !!pr && state.bg === pr.bg && state.fx === pr.fx && state.bi === pr.bi && state.ei === pr.ei
+      el.setAttribute('aria-pressed', String(match))
+    })
     document.querySelectorAll('.ap-range').forEach(function (r) {
       var k = r.getAttribute('data-key')
       r.value = state[k]
@@ -255,6 +318,8 @@
       var out = r.parentNode.querySelector('output')
       if (out) out.textContent = state[k]
     })
+    var codeInput = panel.querySelector('.ap-code-input')
+    if (codeInput && document.activeElement !== codeInput) codeInput.value = encodeState(state)
   }
 
   // ---------- 面板 UI ----------
@@ -277,14 +342,21 @@
   var fxHtml = EFFECTS.map(function (f) {
     return '<button class="ap-opt" data-group="fx" data-value="' + f.id + '" aria-pressed="false" title="' + f.desc + '"><span class="ap-ico">' + effectIcons[f.id] + '</span>' + f.label + '</button>'
   }).join('')
+  var presetHtml = PRESETS.map(function (p) {
+    return '<button class="ap-preset" data-preset="' + p.id + '" aria-pressed="false" title="' + p.bg + ' + ' + p.fx + '">' + p.label + '</button>'
+  }).join('')
   panel.innerHTML =
     '<div class="ap-head"><div class="ap-title"><i></i>' + cfg.name + ' · 外观自定义</div><button class="ap-close" aria-label="关闭">×</button></div>' +
+    '<div class="ap-label">一键搭配</div><div class="ap-presets">' + presetHtml + '</div>' +
     '<div class="ap-label">背景风格</div><div class="ap-grid">' + bgHtml + '</div>' +
     '<div class="ap-label">鼠标动效</div><div class="ap-grid">' + fxHtml + '</div>' +
     '<div class="ap-label">强度调节</div>' +
     '<div class="ap-slider"><label for="ap-bi">背景浓度</label><input id="ap-bi" class="ap-range" type="range" min="0" max="100" value="' + state.bi + '" data-key="bi" aria-label="背景浓度"><output>' + state.bi + '</output></div>' +
     '<div class="ap-slider"><label for="ap-ei">动效强度</label><input id="ap-ei" class="ap-range" type="range" min="0" max="100" value="' + state.ei + '" data-key="ei" aria-label="动效强度"><output>' + state.ei + '</output></div>' +
-    '<div class="ap-foot"><span>' + (cfg.name) + ' · 设置自动保存在本机</span><button class="ap-reset">恢复默认</button></div>'
+    '<div class="ap-foot"><span>' + (cfg.name) + ' · 设置自动保存在本机</span><span style="display:flex;gap:8px;align-items:center"><button class="ap-code-toggle">配置码</button><button class="ap-reset">恢复默认</button></span></div>' +
+    '<div class="ap-code"><div class="ap-code-tip">复制配置码，到另一个项目粘贴并应用，即可同步同一套装扮。</div>' +
+    '<div class="ap-code-row"><input class="ap-code-input" type="text" spellcheck="false" aria-label="外观配置码"><button class="ap-code-btn" data-act="copy">复制</button><button class="ap-code-btn" data-act="apply">应用</button></div>' +
+    '<div class="ap-code-msg" role="status"></div></div>'
   document.body.appendChild(panel)
 
   var launch = document.createElement('button')
@@ -299,6 +371,15 @@
   launch.addEventListener('click', function () { panel.hidden ? open() : close() })
   panel.querySelector('.ap-close').addEventListener('click', close)
   panel.addEventListener('click', function (e) {
+    var pbtn = e.target.closest('.ap-preset')
+    if (pbtn) {
+      var pr = presetById(pbtn.getAttribute('data-preset'))
+      if (pr) {
+        state = { bg: pr.bg, fx: (reduceMotion ? 'none' : pr.fx), bi: pr.bi, ei: pr.ei }
+        apply()
+      }
+      return
+    }
     var opt = e.target.closest('.ap-opt')
     if (opt) {
       var group = opt.getAttribute('data-group')
@@ -309,8 +390,46 @@
     if (e.target.closest('.ap-reset')) {
       state = Object.assign({}, DEFAULTS)
       apply()
+      return
+    }
+    if (e.target.closest('.ap-code-toggle')) {
+      var box = panel.querySelector('.ap-code')
+      box.classList.toggle('open')
+      if (box.classList.contains('open')) {
+        var ci = box.querySelector('.ap-code-input')
+        ci.value = encodeState(state)
+        setMsg(box, '')
+        ci.focus(); ci.select()
+      }
+      return
+    }
+    var cb = e.target.closest('.ap-code-btn')
+    if (cb) {
+      var box = cb.closest('.ap-code')
+      var ci = box.querySelector('.ap-code-input')
+      var msg = box.querySelector('.ap-code-msg')
+      if (cb.getAttribute('data-act') === 'copy') {
+        var txt = ci.value || encodeState(state)
+        copyText(txt, function (ok) {
+          setMsg(box, ok ? '已复制，去其他项目粘贴即可' : '复制失败，请手动选中文本', ok)
+        })
+      } else {
+        var parsed = decodeState(ci.value)
+        if (!parsed) setMsg(box, '配置码无效，应为 ap1:背景.动效.浓度.强度', false)
+        else {
+          if (reduceMotion) parsed.fx = 'none'
+          state = parsed
+          apply(); setMsg(box, '已应用这套搭配', true)
+        }
+      }
+      return
     }
   })
+  function setMsg(box, text, ok) {
+    var m = box.querySelector('.ap-code-msg')
+    m.textContent = text || ''
+    m.className = 'ap-code-msg' + (ok === true ? ' ok' : ok === false ? ' err' : '')
+  }
   panel.addEventListener('input', function (e) {
     var range = e.target.closest('.ap-range')
     if (!range) return
@@ -320,6 +439,12 @@
   })
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !panel.hidden) close()
+    if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+      var tag = (e.target && e.target.tagName || '').toLowerCase()
+      if (tag === 'input' || tag === 'textarea') return
+      e.preventDefault()
+      panel.hidden ? open() : close()
+    }
   })
 
   apply()

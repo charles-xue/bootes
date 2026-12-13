@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>订阅额度周期重置 · Bootes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{background:#0f1115;color:#e5e7eb} .card{background:#1a1d24;border:1px solid #2a2f3a} pre{background:#0b0d11}</style>
+</head>
+<body class="min-h-screen">
+  <header class="border-b border-gray-800 px-6 py-4 flex items-center gap-5">
+    <a href="/" class="text-[#00d97e] no-underline font-semibold">兑换首页</a>
+    <a href="/admin" class="text-[#00d97e] no-underline text-sm">管理后台</a>
+    <a href="/batch-redeem.html" class="text-[#00d97e] no-underline text-sm">批量兑换</a>
+    <a href="/stats-trend.html" class="text-[#00d97e] no-underline text-sm">运营趋势</a>
+    <a href="/quota-reset.html" class="text-white no-underline text-sm font-semibold">额度重置</a>
+  </header>
+  <main class="max-w-6xl mx-auto p-6 space-y-5">
+    <div>
+      <h1 class="text-2xl font-bold">订阅额度 · 周期重置</h1>
+      <p class="text-gray-400 text-sm mt-1">日/周/月周期补满、用量封顶、到期判定、批量重置计划。纯分析预演，不实际改额度、不裸调上游（需管理员登录）。</p>
+    </div>
+
+    <section class="card rounded-lg p-5">
+      <div class="flex items-end gap-3 flex-wrap">
+        <div><label class="block text-sm text-gray-400 mb-1">分析时间（ISO / 留空用当前）</label><input id="now" class="bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm w-64" placeholder="2026-12-13T12:00:00Z" /></div>
+        <button id="loadBtn" class="bg-[#00d97e] text-black font-semibold px-4 py-2 rounded">加载评估</button>
+      </div>
+      <p id="err" class="text-red-400 text-sm mt-2"></p>
+    </section>
+
+    <section class="card rounded-lg p-5">
+      <h2 class="font-semibold mb-3">额度状态评估</h2>
+      <div class="overflow-x-auto"><table class="w-full text-sm">
+        <thead class="text-gray-400"><tr class="border-b border-gray-700"><th class="text-left py-2">ID</th><th>周期</th><th>用量/额度</th><th>剩余</th><th>到期重置</th><th>距下次(s)</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+
+    <section class="card rounded-lg p-5">
+      <h2 class="font-semibold mb-3">批量重置计划（预演）</h2>
+      <button id="planBtn" class="bg-gray-700 px-4 py-2 rounded text-sm">生成计划</button>
+      <pre id="plan" class="mt-3 p-4 rounded text-xs overflow-x-auto">—</pre>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    function body() { const n = $('now').value.trim(); return n ? { now: n } : {}; }
+    async function post(url, b) {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+      if (!r.ok) throw new Error('HTTP ' + r.status + (r.status === 401 ? '（请先登录管理员）' : ''));
+      return r.json();
+    }
+    $('loadBtn').onclick = async () => {
+      $('err').textContent = '';
+      try {
+        const d = await post('/api/admin/quota-reset/evaluate', body());
+        $('rows').innerHTML = d.rows.map(r => `<tr class="border-b border-gray-800">
+          <td class="py-2">${r.id}</td><td class="text-center">${r.cycle}</td>
+          <td class="text-center">${r.cappedUsed} / ${r.limit}${r.enabled ? '' : ' (禁用)'}</td>
+          <td class="text-center ${r.exhausted ? 'text-red-400' : 'text-[#00d97e]'}">${r.remaining}</td>
+          <td class="text-center">${r.needReset ? '⚠️ 需重置' : '否'}</td>
+          <td class="text-center">${r.secondsLeft}</td></tr>`).join('');
+      } catch (e) { $('err').textContent = String(e.message || e); }
+    };
+    $('planBtn').onclick = async () => {
+      try { const d = await post('/api/admin/quota-reset/plan', body()); $('plan').textContent = JSON.stringify(d, null, 2); }
+      catch (e) { $('err').textContent = String(e.message || e); }
+    };
+  </script>
+</body>
+</html>

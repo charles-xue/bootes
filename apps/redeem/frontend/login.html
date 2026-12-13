@@ -60,24 +60,32 @@
   </style>
   <link rel="stylesheet" href="/visual-polish.css"> <!-- 公共视觉精修层，删此行即回滚 -->
   <link rel="stylesheet" href="/refined.css"> <!-- 克制中性风皮肤，删此行即回滚 -->
+  <link rel="stylesheet" href="/console.css"> <!-- 工作台风格增强，删此行即回滚 -->
   <script src="/shoelace-enhance.js"></script> <!-- 组件库渐进增强，删此行即回滚 -->
 </head>
 <body class="text-white">
-  <div class="min-h-screen flex flex-col items-center justify-center p-4">
-    <!-- Logo -->
-    <div class="text-center mb-8">
-      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-green-400 to-green-600 mb-4">
-        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-        </svg>
+  <main class="auth-shell">
+    <aside class="auth-story">
+      <div class="auth-story-main">
+        <div class="bootes-kicker">Bootes commerce</div>
+        <h1>一个账号，贯通产品与商业闭环</h1>
+        <p>登录后可管理兑换订单、查看发放的 API 令牌，并从统一工作台进入 Polaris、Sirius、Lyra 与 Aquila。</p>
+        <div class="auth-features">
+          <div class="auth-feature"><b>05</b><span>产品入口</span></div>
+          <div class="auth-feature"><b>24/7</b><span>自动兑换</span></div>
+          <div class="auth-feature"><b>1</b><span>统一身份</span></div>
+        </div>
       </div>
-      <h1 class="text-3xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">
-        AI 服务充值中心
-      </h1>
-      <p class="text-gray-400 mt-1">登录以使用兑换服务</p>
-    </div>
+      <div class="auth-foot">BOOTES · AI SERVICE COMMERCE CONSOLE</div>
+    </aside>
 
-    <div class="w-full max-w-md">
+    <section class="auth-panel">
+    <div class="auth-panel-card">
+      <div class="text-center mb-8">
+        <h1 class="text-2xl font-bold text-white">欢迎回来</h1>
+        <p class="text-gray-400 mt-2">登录以使用兑换服务</p>
+      </div>
+
       <div class="glass rounded-2xl p-8">
         <!-- Tabs -->
         <div class="grid grid-cols-2 gap-2 p-1 bg-black/30 rounded-xl mb-8">
@@ -311,5 +319,8 @@
     <!-- 外观自定义工具包：右下角面板可选背景与鼠标动效，删这两行即回滚 -->
     <script>window.__APPEARANCE__={key:'bootes',name:'天鹰座·登录',accent:'#22c55e',accent2:'#38bdf8',mode:'dark',transparentSelectors:['body']};</script>
     <script src="/appearance-kit.js"></script>
+    </div>
+    </section>
+  </main>
 </body>
 </html>

@@ -59,6 +59,7 @@
     }
   </style>
   <link rel="stylesheet" href="/visual-polish.css"> <!-- 公共视觉精修层，删此行即回滚 -->
+  <script src="/shoelace-enhance.js"></script> <!-- 组件库渐进增强，删此行即回滚 -->
 </head>
 <body class="text-white">
   <!-- 顶部导航：让用户中心/管理后台可达 -->
@@ -68,6 +69,8 @@
       <a href="/account" class="text-gray-300 hover:text-white">我的订单</a>
       <a href="/admin" class="text-gray-300 hover:text-white">管理后台</a>
       <a href="/channel-selector.html" class="text-gray-300 hover:text-white">渠道选路</a>
+      <a href="/batch-redeem.html" class="text-gray-300 hover:text-white">批量兑换</a>
+      <a href="/stats-trend.html" class="text-gray-300 hover:text-white">运营趋势</a>
       <a href="/login" id="navLogin" class="text-green-400 hover:text-green-300">登录</a>
       <span id="navUser" class="text-gray-300 hidden"></span>
       <button id="navLogout" onclick="logout()" class="text-gray-400 hover:text-white hidden">退出</button>
@@ -386,5 +389,8 @@
       location.reload();
     }
   </script>
+    <!-- 外观自定义工具包：右下角面板可选背景与鼠标动效，删这两行即回滚 -->
+    <script>window.__APPEARANCE__={key:'bootes',name:'天鹰座·兑换',accent:'#22c55e',accent2:'#38bdf8',mode:'dark',transparentSelectors:['body']};</script>
+    <script src="/appearance-kit.js"></script>
 </body>
 </html>

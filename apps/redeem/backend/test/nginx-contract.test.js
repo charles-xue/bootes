@@ -87,6 +87,9 @@ const CASES = [
   ['/api/relay-user/overview', 'redeem'],
   ['/api/ops/summary', 'redeem'],
   ['/api/admin/batch-redeem/preview', 'redeem'],
+  ['/api/admin/channel-selector/pick', 'redeem'],
+  ['/api/admin/stats-trend/overview', 'redeem'],
+  ['/api/workspaces/1/report.csv', 'redeem'],
   // one-api 管理接口 —— 不在 redeem 白名单，落回 one-api
   ['/api/token/', 'one-api'],
   ['/api/user/self', 'one-api'],

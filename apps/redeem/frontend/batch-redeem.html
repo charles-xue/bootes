@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bootes 批量兑换任务</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+  <div class="max-w-5xl mx-auto space-y-4">
+    <div>
+      <a href="/" class="text-blue-600 text-sm">← 兑换首页</a>
+      <h1 class="text-xl font-bold mt-1">批量兑换任务
+        <span class="text-sm font-normal text-gray-500">限频 + 失败重试 + 结果报告</span>
+      </h1>
+      <p class="text-sm text-gray-500 mt-1">
+        借鉴 newapi-batch-redeem 的批量化与可观测性思路，默认<b>预演模式（不真实发货）</b>。
+        真实核销必须走自研原子领取 + 状态机，绝不裸调上游，以保住幂等/退卡/归属校验。
+      </p>
+    </div>
+
+    <div class="bg-white rounded shadow p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">兑换码列表（每行一个）</label>
+        <textarea id="codes" rows="10"
+          class="w-full border rounded p-2 font-mono text-sm"
+          placeholder="AAAAAA&#10;BBBBBB&#10;# 注释行会被忽略">AAAAAA
+BBBBBB
+CCCCCC
+AAAAAA</textarea>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-sm mb-1">相邻任务间隔 delayMs（0=不限频）</label>
+          <input id="delay" type="number" value="0" class="border rounded p-2 w-40" />
+        </div>
+        <div>
+          <label class="block text-sm mb-1">单码最大尝试次数</label>
+          <input id="attempts" type="number" value="1" min="1" max="5" class="border rounded p-2 w-40" />
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="dryRun" type="checkbox" checked class="w-4 h-4" />
+          <label for="dryRun" class="text-sm">预演模式（强烈建议保持勾选）</label>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="doParse()" class="bg-gray-200 px-3 py-1.5 rounded text-sm">解析预览</button>
+          <button onclick="doRun()" class="bg-blue-600 text-white px-3 py-1.5 rounded text-sm">执行批量任务</button>
+        </div>
+        <div id="parseResult" class="text-sm text-gray-600"></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded shadow p-4">
+      <h2 class="font-semibold mb-3">结果报告</h2>
+      <div id="summary" class="text-sm text-gray-600 mb-3">尚未执行。</div>
+      <table class="w-full text-sm">
+        <thead><tr class="border-b text-left">
+          <th class="py-1">兑换码</th><th>结果</th><th>说明</th><th>尝试次数</th>
+        </tr></thead>
+        <tbody id="details"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  async function api(url, body) {
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return await res.json();
+  }
+
+  async function doParse() {
+    const d = await api('/api/admin/batch-redeem/parse', { text: $('codes').value });
+    $('parseResult').textContent = `识别 ${d.count} 个有效码，去重 ${d.duplicates.length} 个：` +
+      (d.preview || []).join(', ');
+  }
+
+  async function doRun() {
+    $('summary').textContent = '执行中…';
+    const d = await api('/api/admin/batch-redeem/run', {
+      text: $('codes').value,
+      delayMs: Number($('delay').value) || 0,
+      maxAttempts: Number($('attempts').value) || 1,
+      dryRun: $('dryRun').checked,
+    });
+    if (d.error) { $('summary').textContent = '错误：' + d.error; return; }
+    const rep = d.report || {};
+    $('summary').innerHTML = `状态 <b>${d.status}</b> · 模式 ${d.mode} · 总数 ${rep.total} · ` +
+      `<span class="text-green-600">成功 ${rep.succeeded}</span> · ` +
+      `<span class="text-red-600">失败 ${rep.failed}</span> · 成功率 ${((rep.successRate || 0) * 100).toFixed(0)}%`;
+    $('details').innerHTML = (rep.details || []).map((r) =>
+      `<tr class="border-b"><td class="py-1 font-mono">${r.code}</td>` +
+      `<td class="${r.ok ? 'text-green-600' : 'text-red-600'}">${r.ok ? '成功' : '失败'}</td>` +
+      `<td>${r.message || ''}</td><td>${r.attempts}</td></tr>`).join('');
+  }
+</script>
+</body>
+</html>

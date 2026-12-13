@@ -50,6 +50,8 @@
       background: rgba(255, 255, 255, 0.05);
     }
   </style>
+  <link rel="stylesheet" href="/visual-polish.css"> <!-- 公共视觉精修层，删此行即回滚 -->
+  <script src="/shoelace-enhance.js"></script> <!-- 组件库渐进增强，删此行即回滚 -->
 </head>
 <body class="text-white">
   <div class="min-h-screen p-4">
@@ -310,5 +312,8 @@
       }
     }
   </script>
+    <!-- 外观自定义工具包：右下角面板可选背景与鼠标动效，删这两行即回滚 -->
+    <script>window.__APPEARANCE__={key:'bootes',name:'天鹰座·结果',accent:'#22c55e',accent2:'#38bdf8',mode:'dark',transparentSelectors:['body']};</script>
+    <script src="/appearance-kit.js"></script>
 </body>
 </html>

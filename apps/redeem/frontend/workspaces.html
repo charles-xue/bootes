@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>组织成本中心 - Bootes</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#07110e;color:#eaf7f1;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:1380px;margin:auto;padding:28px 20px 50px}.head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.head h1{margin:0;font-size:26px}.muted{color:#89a79a}.actions{display:flex;gap:10px;align-items:center}.btn{border:0;border-radius:8px;padding:10px 15px;background:#20d994;color:#042217;font-weight:700;cursor:pointer}.btn.secondary{background:#1a2d26;color:#c9ddd4;border:1px solid #30483e}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0}.card,.panel{background:#0e1c17;border:1px solid #233a30;border-radius:13px}.card{padding:18px}.metric{font-size:26px;font-weight:800;margin-top:5px}.panels{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.panel{padding:18px}.panel h2{font-size:16px;margin:0 0 14px}.field{margin-bottom:10px}label{display:block;color:#9cb7aa;font-size:12px;margin-bottom:5px}input,select{width:100%;padding:9px 10px;border-radius:7px;border:1px solid #30483e;background:#09140f;color:#eaf7f1}.table-wrap{overflow:auto;margin-top:20px}table{width:100%;border-collapse:collapse;min-width:980px}th,td{text-align:left;padding:12px;border-bottom:1px solid #20372d;white-space:nowrap}th{color:#89a79a;font-size:12px}.badge{padding:3px 8px;border-radius:20px;font-size:11px}.healthy{background:#103e2b;color:#52e6a7}.warning{background:#443510;color:#ffd369}.exceeded{background:#491d24;color:#ff8e9d}.unbudgeted{background:#25322d;color:#aac0b5}.notice{position:fixed;right:20px;bottom:20px;padding:12px 18px;border-radius:9px;background:#e9fff5;color:#0a3624;display:none}.org{margin-top:26px}.org-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.org-title h2{margin:0;font-size:19px}a{color:#54dfaa;text-decoration:none}.empty{text-align:center;color:#789487;padding:32px}@media(max-width:1050px){.panels{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:620px){.panels{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.head{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div><h1>组织成本中心</h1><div class="muted">组织 → 项目 → 成员 → 预算 → 令牌 → 用量 → 成本账单</div></div>
+    <div class="actions"><a href="/admin">运营后台</a><button class="btn secondary" onclick="loadAll()">刷新</button><button class="btn secondary" onclick="logout()">退出</button></div>
+  </div>
+  <div class="grid" id="totals"></div>
+  <div class="panels">
+    <form class="panel" id="orgForm"><h2>新建组织</h2><div class="field"><label>组织名称</label><input name="name" required placeholder="例如：AI 产品事业部"></div><button class="btn">创建组织</button></form>
+    <form class="panel" id="projectForm"><h2>新建项目与预算</h2><div class="field"><label>所属组织</label><select name="orgId" required></select></div><div class="field"><label>项目名称</label><input name="name" required placeholder="Sirius 面试助手"></div><div class="field"><label>项目代码</label><input name="code" required pattern="[a-z0-9_-]{2,50}" placeholder="sirius"></div><div class="field"><label>预算（元）</label><input name="budget" type="number" min="0" step="0.01" value="100"></div><div class="field"><label>预算周期</label><select name="period"><option value="monthly">每月</option><option value="daily">每日</option></select></div><button class="btn">创建项目</button></form>
+    <form class="panel" id="memberForm"><h2>添加成员</h2><div class="field"><label>所属组织</label><select name="orgId" required></select></div><div class="field"><label>成员名称</label><input name="displayName" required placeholder="张三 / 内容团队"></div><div class="field"><label>平台用户 ID（可选）</label><input name="userId" type="number" min="1" placeholder="用于后续账号归属"></div><div class="field"><label>角色</label><select name="role"><option value="member">成员</option><option value="admin">管理员</option><option value="viewer">只读</option></select></div><button class="btn">添加成员</button></form>
+    <form class="panel" id="tokenForm"><h2>绑定 API 令牌</h2><div class="field"><label>归属项目</label><select name="projectId" required></select></div><div class="field"><label>已登记令牌</label><select name="token" required></select></div><p class="muted">仅关联 token_id 与 order_id，不读取或展示 API Key。令牌需先在财务模块登记用量。</p><button class="btn">绑定并归集成本</button></form>
+  </div>
+  <div id="report"></div>
+</div>
+<div class="notice" id="notice"></div>
+<script>
+const token=localStorage.getItem('token');if(!token)location.href='/login';
+let state={items:[],totals:{}},available=[];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yuan=c=>'¥'+(Number(c||0)/100).toFixed(2);
+function notify(text){const n=document.getElementById('notice');n.textContent=text;n.style.display='block';setTimeout(()=>n.style.display='none',2600)}
+async function api(path,options={}){const r=await fetch('/api/workspaces'+path,{...options,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(options.headers||{})}});const body=await r.json().catch(()=>({}));if(r.status===401)location.href='/login';if(!r.ok)throw new Error(body.error||'请求失败');return body}
+async function loadAll(){try{[state,available]=await Promise.all([api(''),api('/tokens/available').then(x=>x.items)]);render()}catch(e){notify(e.message)}}
+function render(){
+ const t=state.totals;document.getElementById('totals').innerHTML=[['组织',t.organizations],['项目',t.projects],['成员',t.members],['总预算',yuan(t.budget_cents)],['归集成本',yuan(t.cost_cents)]].map(x=>`<div class="card"><div class="muted">${x[0]}</div><div class="metric">${x[1]??0}</div></div>`).join('');
+ const orgOptions=state.items.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('');document.querySelectorAll('select[name="orgId"]').forEach(s=>s.innerHTML=orgOptions||'<option value="">请先创建组织</option>');
+ const projects=state.items.flatMap(o=>o.projects.map(p=>({...p,org:o.name})));document.querySelector('select[name="projectId"]').innerHTML=projects.map(p=>`<option value="${p.id}">${esc(p.org)} / ${esc(p.name)}</option>`).join('')||'<option value="">请先创建项目</option>';
+ document.querySelector('select[name="token"]').innerHTML=available.map(x=>`<option value="${esc(x.token_id)}|${esc(x.order_id)}">#${x.token_id??'-'} · ${esc(x.order_id)} · ${esc(x.status)}</option>`).join('')||'<option value="">暂无已登记令牌</option>';
+ document.getElementById('report').innerHTML=state.items.map(o=>`<section class="org"><div class="org-title"><div><h2>${esc(o.name)}</h2><div class="muted">${o.totals.members} 名成员 · ${o.totals.projects} 个项目 · ${o.totals.requests} 次调用</div></div><button class="btn secondary" onclick="exportCsv(${o.id})">导出成本 CSV</button></div><div class="panel table-wrap"><table><thead><tr><th>项目</th><th>周期</th><th>预算</th><th>成本</th><th>利用率</th><th>请求</th><th>令牌</th><th>状态</th></tr></thead><tbody>${o.projects.map(p=>`<tr><td><b>${esc(p.name)}</b><br><span class="muted">${esc(p.code)}</span></td><td>${p.period==='daily'?'每日':'每月'}</td><td>${yuan(p.budget_cents)}</td><td>${yuan(p.cost_cents)}</td><td>${p.utilization_percent??'-'}%</td><td>${p.requests}</td><td>${p.tokens.length}</td><td><span class="badge ${p.budget_status}">${({healthy:'健康',warning:'预警',exceeded:'超预算',unbudgeted:'未设预算'})[p.budget_status]}</span></td></tr>`).join('')||'<tr><td colspan="8" class="empty">尚未创建项目</td></tr>'}</tbody></table></div></section>`).join('')||'<div class="panel empty">先创建第一个组织，开始归集团队 AI 成本。</div>';
+}
+async function submit(id,fn){document.getElementById(id).addEventListener('submit',async e=>{e.preventDefault();try{await fn(new FormData(e.target));e.target.reset();await loadAll();notify('已保存')}catch(err){notify(err.message)}})}
+submit('orgForm',f=>api('',{method:'POST',body:JSON.stringify({name:f.get('name')})}));
+submit('projectForm',f=>api('/'+f.get('orgId')+'/projects',{method:'POST',body:JSON.stringify({name:f.get('name'),code:f.get('code'),budgetCents:Math.round(Number(f.get('budget'))*100),period:f.get('period')})}));
+submit('memberForm',f=>api('/'+f.get('orgId')+'/members',{method:'POST',body:JSON.stringify({displayName:f.get('displayName'),userId:f.get('userId')||null,role:f.get('role')})}));
+submit('tokenForm',f=>{const [tokenId,orderId]=String(f.get('token')).split('|');return api('/projects/'+f.get('projectId')+'/tokens',{method:'POST',body:JSON.stringify({tokenId,orderId})})});
+async function exportCsv(orgId){const r=await fetch('/api/workspaces/'+orgId+'/report.csv',{headers:{Authorization:'Bearer '+token}});if(!r.ok)return notify('导出失败');const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download='workspace-'+orgId+'-cost-report.csv';a.click();URL.revokeObjectURL(url)}
+function logout(){localStorage.removeItem('token');localStorage.removeItem('user');location.href='/login'}
+loadAll();
+</script>
+</body>
+</html>

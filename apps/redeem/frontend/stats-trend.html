@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运营统计趋势</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <nav class="flex gap-4 mb-6 text-sm">
+    <a href="/" class="text-gray-300 hover:text-white">兑换首页</a>
+    <a href="/channel-selector.html" class="text-gray-300 hover:text-white">渠道选路</a>
+    <a href="/batch-redeem.html" class="text-gray-300 hover:text-white">批量兑换</a>
+    <a href="/stats-trend.html" class="text-emerald-400">运营趋势</a>
+  </nav>
+  <h1 class="text-2xl font-bold mb-1">运营统计趋势</h1>
+  <p class="text-gray-400 text-sm mb-6">借鉴 one-hub 管理员分析界面：按日 / 产品 / 用户 / 渠道聚合，附环比与成功率。需管理员登录。</p>
+  <button onclick="load()" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded mb-6">刷新数据</button>
+  <div id="err" class="text-red-400 mb-4"></div>
+
+  <div id="cards" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"></div>
+
+  <h2 class="text-lg font-semibold mb-2">每日趋势</h2>
+  <div class="overflow-x-auto mb-8">
+    <table class="w-full text-sm" id="dailyTable"><thead class="text-gray-400"></thead><tbody></tbody></table>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-6">
+    <div><h2 class="text-lg font-semibold mb-2">按产品</h2><div id="products"></div></div>
+    <div><h2 class="text-lg font-semibold mb-2">按用户</h2><div id="users"></div></div>
+    <div><h2 class="text-lg font-semibold mb-2">按渠道</h2><div id="channels"></div></div>
+  </div>
+</div>
+<script>
+function esc(s){return String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+async function load(){
+  const err = document.getElementById('err');
+  err.textContent = '';
+  try {
+    const res = await fetch('/api/admin/stats-trend/overview', {credentials:'same-origin'});
+    if (res.status === 401 || res.status === 403) { err.textContent = '请先以管理员身份登录'; return; }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    const o = d.overall;
+    document.getElementById('cards').innerHTML = [
+      ['总订单', o.totalOrders],
+      ['成功 / 失败', o.successOrders + ' / ' + o.failedOrders],
+      ['成功率', o.successRate + '%'],
+      ['总金额', '¥' + o.totalAmount],
+      ['活跃天数', o.days],
+      ['订单趋势', o.trend === 'up' ? '↑ 上升' : o.trend === 'down' ? '↓ 下降' : '持平'],
+    ].map(([k,v]) => `<div class="bg-gray-800 rounded p-4"><div class="text-gray-400 text-xs">${esc(k)}</div><div class="text-xl font-semibold mt-1">${esc(v)}</div></div>`).join('');
+
+    const dt = document.getElementById('dailyTable');
+    dt.querySelector('thead').innerHTML = '<tr><th class="text-left py-2">日期</th><th>订单</th><th>成功</th><th>失败</th><th>成功率</th><th>金额</th><th>环比</th></tr>';
+    dt.querySelector('tbody').innerHTML = d.daily.map(r => {
+      const cls = r.changePct > 0 ? 'text-red-400' : r.changePct < 0 ? 'text-green-400' : 'text-gray-400';
+      return `<tr class="border-t border-gray-700"><td class="py-1">${esc(r.date)}</td><td class="text-center">${r.orders}</td><td class="text-center">${r.success}</td><td class="text-center">${r.failed}</td><td class="text-center">${r.successRate}%</td><td class="text-center">¥${r.amount}</td><td class="text-center ${cls}">${r.changePct > 0 ? '+' : ''}${r.changePct}%</td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="text-center text-gray-500 py-4">暂无订单数据</td></tr>';
+
+    const renderBreak = (rows) => rows.length
+      ? rows.map(r => `<div class="flex justify-between bg-gray-800 rounded px-3 py-2 mb-1 text-sm"><span>${esc(r.key)}</span><span class="text-gray-400">${r.orders} 单 · ${r.successRate}%</span></div>`).join('')
+      : '<p class="text-gray-500 text-sm">暂无数据</p>';
+    document.getElementById('products').innerHTML = renderBreak(d.products);
+    document.getElementById('users').innerHTML = renderBreak(d.users);
+    document.getElementById('channels').innerHTML = renderBreak(d.channels);
+  } catch (e) {
+    err.textContent = '加载失败：' + e.message;
+  }
+}
+load();
+</script>
+</body>
+</html>

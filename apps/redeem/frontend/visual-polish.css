@@ -1,0 +1,51 @@
+/**
+ * Bootes 兑换系统 · 公共视觉精修层
+ * - 通过各页面 </head> 前一行 <link> 引入；删掉那行即回滚。
+ * - 复用页面既有的深蓝渐变 + 绿色主色（brand #22c55e），只叠加层次与微光。
+ * - 作用于 .glass / .input-field / .btn-* 等公共类，六个页面风格统一。
+ */
+
+/* 1) 页面背景：深蓝底叠加两束极淡的绿/蓝光 */
+body {
+  background-image:
+    radial-gradient(900px 500px at 88% -8%, rgba(34, 197, 94, 0.09), transparent 60%),
+    radial-gradient(760px 460px at 4% 106%, rgba(56, 189, 248, 0.07), transparent 58%);
+  background-attachment: fixed;
+}
+
+/* 2) 玻璃卡片：更细腻的边框高光与柔和投影 */
+.glass {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 40px -24px rgba(0, 0, 0, 0.7);
+}
+
+/* 3) 主按钮：绿色渐变光泽 + 悬浮发光 */
+.btn-primary {
+  background-image: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  box-shadow: 0 4px 14px -6px rgba(34, 197, 94, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 24px -8px rgba(34, 197, 94, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* 4) 输入框：聚焦绿光环 */
+.input-field:focus {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* 5) 通用徽章/状态标签（若页面有）*/
+.badge, .status-badge, [class*="rounded-full"] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* 6) 标题文字：细微光泽 */
+h1, h2, h3 {
+  text-shadow: 0 1px 18px rgba(255, 255, 255, 0.06);
+}
+
+/* 尊重系统「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary:hover:not(:disabled) { transform: none; }
+}

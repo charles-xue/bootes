@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bootes 渠道选路管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+  <div class="max-w-3xl mx-auto space-y-4">
+    <h1 class="text-xl font-bold">渠道选路 <span class="text-sm font-normal text-gray-500">优先级 + 权重 + 故障转移</span></h1>
+
+    <div class="bg-white rounded shadow p-4">
+      <div class="flex gap-2 mb-3">
+        <button onclick="pick()" class="bg-blue-600 text-white px-3 py-1 rounded">选一个渠道</button>
+        <button onclick="load()" class="bg-gray-200 px-3 py-1 rounded">刷新状态</button>
+      </div>
+      <div id="picked" class="mb-3 text-green-700"></div>
+      <table class="w-full text-sm">
+        <thead><tr class="border-b text-left">
+          <th class="py-1">渠道</th><th>优先级</th><th>权重</th><th>可用</th><th>选中次数</th><th>状态</th><th>操作</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="text-xs text-gray-500">
+      独立页面，不改动现有管理后台。后端挂载点：/api/admin/channel-selector（需管理员鉴权）。
+    </p>
+  </div>
+
+  <script>
+    const BASE = '/api/admin/channel-selector';
+    async function load() {
+      const d = await (await fetch(BASE + '/status')).json();
+      document.getElementById('rows').innerHTML = (d.channels || []).map(c => `
+        <tr class="border-b">
+          <td class="py-1">${c.name}</td><td>${c.priority}</td><td>${c.weight}</td>
+          <td>${c.available ? '✅' : '⛔'}</td><td>${c.picks}</td>
+          <td>${c.disabled ? (c.halfOpen ? '半开探测' : '冷却禁用') : (c.enabled ? '正常' : '停用')}</td>
+          <td>
+            <button onclick="report('${c.id}','success')" class="text-green-600 text-xs">成功</button>
+            <button onclick="report('${c.id}','failure')" class="text-red-600 text-xs ml-1">失败</button>
+          </td>
+        </tr>`).join('');
+    }
+    async function pick() {
+      const r = await fetch(BASE + '/pick', { method: 'POST' });
+      const d = await r.json();
+      document.getElementById('picked').textContent = d.picked
+        ? `本次选中：${d.picked.name}（优先级 ${d.picked.priority}）` : (d.error || '无可用渠道');
+      load();
+    }
+    async function report(id, result) {
+      await fetch(`${BASE}/report/${id}/${result}`, { method: 'POST' });
+      load();
+    }
+    load();
+  </script>
+</body>
+</html>

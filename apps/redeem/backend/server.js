@@ -112,6 +112,8 @@ app.use('/api/redeem', redeemRoutes);
 app.use('/api/admin/channel-selector', requireAuth, requireAdmin, require('./routes/channel-selector'));
 // 批量兑换任务（自包含 router，管理员鉴权，默认预演不发货）
 app.use('/api/admin/batch-redeem', requireAuth, requireAdmin, require('./routes/batch-redeem'));
+// 多维运营统计趋势（自包含 router，管理员鉴权，admin 之前）
+app.use('/api/admin/stats-trend', requireAuth, requireAdmin, require('./routes/stats-trend'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
 // 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）

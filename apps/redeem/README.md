@@ -13,6 +13,7 @@ AI 服务代充卡密兑换系统，支持 ChatGPT Plus/Pro 等服务的自动�
 - 用户中心（我的订单、令牌凭据，按 owner 隔离，不回传会话凭证）
 - One API 令牌完成后自动发放（可配，未配置时静默跳过）
 - 用户认证（登录/注册、HMAC token 入库）、限流、CORS 白名单
+- 前端全链路接通：提交携带幂等键与登录态、订单归属用户中心、`refunded` 终态提示、10 分钟轮询超时保护
 
 ## 系统架构
 
@@ -22,6 +23,7 @@ AI 服务代充卡密兑换系统，支持 ChatGPT Plus/Pro 等服务的自动�
 │   ├── submit.html        # 提交凭证
 │   ├── result.html        # 结果展示
 │   ├── login.html         # 登录/注册
+│   ├── account.html       # 我的订单 / 已发令牌
 │   └── admin.html         # 管理后台（含数据分析）
 ├── backend/               # 后端 API
 │   ├── server.js          # 主服务（含启动回收/定时巡检）
@@ -31,7 +33,7 @@ AI 服务代充卡密兑换系统，支持 ChatGPT Plus/Pro 等服务的自动�
 │   ├── middleware/rateLimit.js
 │   └── test/              # node:test 单元测试
 ├── Dockerfile
-├── docker-compose.yml     # 本地调试用
+├── docker-compose.yml     # 本地单机调试（生产请用仓库根编排）
 └── .env.example
 ```
 

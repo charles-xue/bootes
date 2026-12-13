@@ -72,6 +72,14 @@ app.get('/result', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/result.html'));
 });
 
+app.get('/account', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/account.html'));
+});
+
+app.get('/admin', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/admin.html'));
+});
+
 // Health check：公开请求只返回最小探活信息（避免泄露积压/通道等内部数据）；
 // 携带管理员 Bearer token 时返回完整快照，供运维监控接入。
 app.get('/health', (req, res) => {

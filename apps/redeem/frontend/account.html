@@ -19,7 +19,11 @@
         <h1 class="text-3xl font-bold">我的订单</h1>
         <p class="text-gray-400 mt-1" id="who">查看兑换记录与已发放的 API 令牌</p>
       </div>
-      <a href="/" class="text-green-400 hover:underline">← 返回兑换</a>
+      <div class="flex gap-4 items-center">
+        <a href="/" class="text-green-400 hover:underline">兑换首页</a>
+        <a href="/admin" class="text-gray-400 hover:text-white hover:underline">管理后台</a>
+        <button onclick="logout()" class="text-gray-400 hover:text-white hover:underline">退出</button>
+      </div>
     </div>
 
     <div id="mustLogin" class="glass rounded-2xl p-8 text-center hidden">
@@ -52,7 +56,8 @@
   </div>
 
   <script>
-    const token = localStorage.getItem('redeem_token');
+    // 与 login.html 的 saveAuth() 使用同一个 key：token
+    const token = localStorage.getItem('token');
     function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
 
     async function load() {
@@ -60,7 +65,8 @@
       try {
         const res = await fetch('/api/account/me', { headers: { Authorization: 'Bearer ' + token } });
         if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem('redeem_token');
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
           document.getElementById('content').classList.add('hidden');
           document.getElementById('mustLogin').classList.remove('hidden');
           return;
@@ -119,6 +125,12 @@
 
     function copyKey(btn) {
       navigator.clipboard.writeText(btn.dataset.key).then(() => { btn.textContent = '已复制 ✓'; });
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
     }
 
     load();

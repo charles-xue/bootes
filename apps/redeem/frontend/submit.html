@@ -248,7 +248,22 @@
   <script>
     let verifiedCode = null;
     let accountInfo = null;
-    
+
+    // 幂等键：一次兑换流程内保持稳定，网络重试不会重复下单/重复充值。
+    // 进入新的兑换（重新验证卡密）时重置，避免沿用上一次的 key。
+    function getOrCreateIdemKey() {
+      let key = sessionStorage.getItem('idemKey');
+      if (!key) {
+        key = (crypto.randomUUID ? crypto.randomUUID() : ('idem-' + Date.now() + '-' + Math.random().toString(36).slice(2)));
+        sessionStorage.setItem('idemKey', key);
+      }
+      return key;
+    }
+    function authHeader() {
+      const token = localStorage.getItem('token');
+      return token ? { 'Authorization': 'Bearer ' + token } : {};
+    }
+
     window.onload = function() {
       const stored = sessionStorage.getItem('verifiedCode');
       if (stored) {
@@ -354,18 +369,23 @@
       try {
         const response = await fetch('/api/redeem/submit', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': getOrCreateIdemKey(),
+            ...authHeader()
+          },
           body: JSON.stringify({
             code: verifiedCode.code,
             session: session,
             email: accountInfo.email
           })
         });
-        
+
         const data = await response.json();
-        
+
         if (data.success) {
           sessionStorage.setItem('orderId', data.data.orderId);
+          sessionStorage.removeItem('idemKey'); // 本次兑换已完成，下一单生成新 key
           window.location.href = '/result';
         } else {
           errorEl.textContent = data.error;

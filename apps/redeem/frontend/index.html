@@ -60,7 +60,19 @@
   </style>
 </head>
 <body class="text-white">
-  <div class="min-h-screen flex flex-col items-center justify-center p-4">
+  <!-- 顶部导航：让用户中心/管理后台可达 -->
+  <nav class="fixed top-0 left-0 right-0 z-10 flex items-center justify-between px-6 py-3 bg-black/30 backdrop-blur border-b border-white/10">
+    <a href="/" class="text-green-400 font-semibold hover:text-green-300">⚡ 兑换中心</a>
+    <div class="flex items-center gap-5 text-sm" id="topNav">
+      <a href="/account" class="text-gray-300 hover:text-white">我的订单</a>
+      <a href="/admin" class="text-gray-300 hover:text-white">管理后台</a>
+      <a href="/login" id="navLogin" class="text-green-400 hover:text-green-300">登录</a>
+      <span id="navUser" class="text-gray-300 hidden"></span>
+      <button id="navLogout" onclick="logout()" class="text-gray-400 hover:text-white hidden">退出</button>
+    </div>
+  </nav>
+
+  <div class="min-h-screen flex flex-col items-center justify-center p-4 pt-20">
     <!-- Logo & Title -->
     <div class="text-center mb-12">
       <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-green-400 to-green-600 mb-6">
@@ -245,6 +257,9 @@
     
     function goToSubmit() {
       if (!verifiedCode) return;
+      // 开始一次新的兑换：清掉上一次可能残留的幂等键与订单号
+      sessionStorage.removeItem('idemKey');
+      sessionStorage.removeItem('orderId');
       sessionStorage.setItem('verifiedCode', JSON.stringify(verifiedCode));
       window.location.href = '/submit';
     }
@@ -252,6 +267,27 @@
     document.getElementById('codeInput').addEventListener('keypress', function(e) {
       if (e.key === 'Enter') verifyCode();
     });
+
+    // 顶部导航：反映登录态
+    (function renderNav() {
+      const token = localStorage.getItem('token');
+      const userRaw = localStorage.getItem('user');
+      if (token && userRaw) {
+        try {
+          const user = JSON.parse(userRaw);
+          document.getElementById('navUser').textContent = '👤 ' + (user.username || user.email || '用户');
+          document.getElementById('navUser').classList.remove('hidden');
+          document.getElementById('navLogin').classList.add('hidden');
+          document.getElementById('navLogout').classList.remove('hidden');
+        } catch (e) { /* 忽略损坏的本地缓存 */ }
+      }
+    })();
+
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      location.reload();
+    }
   </script>
 </body>
 </html>

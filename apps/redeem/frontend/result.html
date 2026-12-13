@@ -213,72 +213,100 @@
   <script>
     let orderId = null;
     let checkInterval = null;
-    
+    let pollCount = 0;
+    const MAX_POLLS = 120; // 5 秒 × 120 = 10 分钟，超时后提示用户联系客服，避免无限轮询
+
+    // 后端 datetime('now') 返回 "YYYY-MM-DD HH:MM:SS"，Safari 等浏览器无法直接解析空格格式
+    function parseDbTime(s) {
+      if (!s) return '-';
+      const d = new Date(s.replace(' ', 'T') + (s.length === 19 ? 'Z' : ''));
+      return isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN');
+    }
+
     window.onload = function() {
       orderId = sessionStorage.getItem('orderId');
       if (!orderId) {
         window.location.href = '/';
         return;
       }
-      
+
       document.getElementById('orderId').textContent = orderId;
-      
+
       // Start polling for status
       checkStatus();
       checkInterval = setInterval(checkStatus, 5000);
     };
-    
+
     window.onbeforeunload = function() {
+      stopPolling();
+    };
+
+    function stopPolling() {
       if (checkInterval) {
         clearInterval(checkInterval);
+        checkInterval = null;
       }
-    };
-    
+    }
+
     async function checkStatus() {
       try {
-        const response = await fetch(`/api/redeem/status/${orderId}`);
+        const headers = {};
+        const token = localStorage.getItem('token');
+        if (token) headers.Authorization = 'Bearer ' + token;
+        const response = await fetch(`/api/redeem/status/${orderId}`, { headers });
         const data = await response.json();
-        
+
         if (data.success) {
           updateUI(data.data);
         }
       } catch (error) {
         console.error('Failed to check status:', error);
       }
+
+      // 终态由 updateUI 停止轮询；非终态累加计数，超时给出明确提示
+      if (checkInterval && ++pollCount >= MAX_POLLS) {
+        stopPolling();
+        const reason = document.getElementById('failedReason');
+        reason.textContent = '处理超时，请凭订单号联系客服核实';
+        showCard('failed');
+        document.getElementById('failedOrderId').textContent = orderId;
+        document.getElementById('errorMessage').textContent = '查询超时（10 分钟）';
+      }
     }
-    
+
+    function showCard(which) {
+      document.getElementById('processingCard').style.display = which === 'processing' ? 'block' : 'none';
+      document.getElementById('successCard').style.display = which === 'success' ? 'block' : 'none';
+      document.getElementById('failedCard').style.display = which === 'failed' ? 'block' : 'none';
+    }
+
     function updateUI(order) {
-      const processingCard = document.getElementById('processingCard');
-      const successCard = document.getElementById('successCard');
-      const failedCard = document.getElementById('failedCard');
-      
       document.getElementById('targetPlan').textContent = order.targetPlan || '-';
-      
+
       if (order.status === 'pending' || order.status === 'processing') {
-        processingCard.style.display = 'block';
-        successCard.style.display = 'none';
-        failedCard.style.display = 'none';
-      } else if (order.status === 'completed') {
-        processingCard.style.display = 'none';
-        successCard.style.display = 'block';
-        failedCard.style.display = 'none';
-        
+        showCard('processing');
+        return;
+      }
+
+      if (order.status === 'completed') {
+        showCard('success');
         document.getElementById('successOrderId').textContent = order.orderId;
-        document.getElementById('successPlan').textContent = order.targetPlan;
-        document.getElementById('completedTime').textContent = order.completedAt 
-          ? new Date(order.completedAt).toLocaleString('zh-CN') 
-          : '-';
-        
-        if (checkInterval) clearInterval(checkInterval);
-      } else if (order.status === 'failed') {
-        processingCard.style.display = 'none';
-        successCard.style.display = 'none';
-        failedCard.style.display = 'block';
-        
+        document.getElementById('successPlan').textContent = order.targetPlan || '-';
+        document.getElementById('completedTime').textContent = parseDbTime(order.completedAt);
+        stopPolling();
+        return;
+      }
+
+      // failed / refunded 都是终态：卡密已退回，用户可重新兑换
+      if (order.status === 'failed' || order.status === 'refunded') {
+        showCard('failed');
         document.getElementById('failedOrderId').textContent = order.orderId;
+        document.getElementById('failedReason').textContent =
+          order.status === 'refunded'
+            ? '充值未完成，卡密已退回，可重新兑换或联系客服'
+            : '请稍后重试或联系客服';
         document.getElementById('errorMessage').textContent = order.errorMessage || '未知错误';
-        
-        if (checkInterval) clearInterval(checkInterval);
+        stopPolling();
       }
     }
   </script>

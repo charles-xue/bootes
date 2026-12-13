@@ -185,6 +185,55 @@ async function listTokens() {
   return Array.isArray(payload.data) ? payload.data : [];
 }
 
+// 令牌启停：PUT /api/token/?status_only=1，body 只需 { id, status }。
+// One API UpdateToken 在 status_only 分支只改 status，不会用零值覆盖额度/模型（见
+// vendor/one-api/controller/token.go UpdateToken）。status: 1=启用 2=禁用。
+async function setTokenStatus({ id, status }) {
+  const cfg = configFromEnv();
+  if (!cfg.baseUrl) throw new Error('ONEAPI_BASE_URL 未配置');
+  if (!cfg.sessionCookie && !cfg.password) {
+    throw new Error('ONEAPI_SESSION_COOKIE 或 ONEAPI_ADMIN_PASSWORD 未配置');
+  }
+  let session = cfg.sessionCookie;
+  if (!session) session = await login(cfg);
+  const cookie = cookieHeader(cfg, session);
+  if (!cookie) throw new Error('无法获取 One API 管理员会话');
+  if (!id) throw new Error('setTokenStatus 缺少令牌 id');
+  const s = Number(status) === 1 ? 1 : 2;
+  const { payload } = await fetchJson(`${cfg.baseUrl}/api/token/?status_only=1`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ id: Number(id), status: s }),
+  });
+  if (!payload.success) {
+    throw new Error(`One API 设置令牌状态失败: ${payload.message || '未知错误'}`);
+  }
+  return { id: payload.data?.id ?? Number(id), status: payload.data?.status ?? s };
+}
+
+// 删除令牌：DELETE /api/token/:id。用于彻底回收子 Key。
+async function deleteToken({ id }) {
+  const cfg = configFromEnv();
+  if (!cfg.baseUrl) throw new Error('ONEAPI_BASE_URL 未配置');
+  if (!cfg.sessionCookie && !cfg.password) {
+    throw new Error('ONEAPI_SESSION_COOKIE 或 ONEAPI_ADMIN_PASSWORD 未配置');
+  }
+  let session = cfg.sessionCookie;
+  if (!session) session = await login(cfg);
+  const cookie = cookieHeader(cfg, session);
+  if (!cookie) throw new Error('无法获取 One API 管理员会话');
+  if (!id) throw new Error('deleteToken 缺少令牌 id');
+  const { payload } = await fetchJson(`${cfg.baseUrl}/api/token/${Number(id)}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookie },
+  });
+  if (!payload.success) {
+    throw new Error(`One API 删除令牌失败: ${payload.message || '未知错误'}`);
+  }
+  return { id: Number(id), deleted: true };
+}
+
 module.exports = {
-  isConfigured, configFromEnv, login, createToken, updateToken, getLogs, listTokens, fetchJson,
+  isConfigured, configFromEnv, login, createToken, updateToken, setTokenStatus, deleteToken,
+  getLogs, listTokens, fetchJson,
 };

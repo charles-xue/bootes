@@ -96,3 +96,18 @@ test('管理后台提供卡密库存入口并调用库存接口', () => {
   assert.match(html, /fetch\('\/api\/inventory\/codes\?'/);
   assert.match(html, /fetch\('\/api\/inventory\/export\.csv\?'/);
 });
+
+test('用户中心提供子 Key 分发面板并调用子 Key 接口', () => {
+  const html = read('account.html');
+  assert.match(html, /function toggleSubkeys/);
+  assert.match(html, /function createSubkey/);
+  assert.match(html, /function toggleSubkeyStatus/);
+  assert.match(html, /function deleteSubkey/);
+  assert.match(html, /fetch\(`\/api\/subkeys\/\$\{credentialId\}`/);
+  assert.match(html, /data-subkey-panel/);
+});
+
+test('server.js 挂载子 Key 路由', () => {
+  const server = fs.readFileSync(SERVER, 'utf8');
+  assert.match(server, /app\.use\('\/api\/subkeys'/);
+});

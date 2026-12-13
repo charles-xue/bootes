@@ -11,6 +11,7 @@
     .btn { background: #22c55e; color: #052e16; font-weight: 700; border-radius: 0.75rem; padding: 0.7rem 1.2rem; }
     .btn:hover { background: #16a34a; }
   </style>
+  <link rel="stylesheet" href="/visual-polish.css"> <!-- 公共视觉精修层，删此行即回滚 -->
 </head>
 <body class="text-white">
   <div class="max-w-4xl mx-auto p-6">
@@ -64,6 +65,20 @@
           <div class="font-mono text-lg text-blue-300 mt-2" id="statInvite">-</div>
           <button onclick="copyInvite()" class="text-xs text-blue-400 hover:underline mt-1">复制邀请码</button>
         </div>
+      </div>
+
+      <!-- 支付宝充值 -->
+      <h2 class="text-xl font-semibold mb-3">充值余额（支付宝）</h2>
+      <div class="glass rounded-xl p-5 mb-8">
+        <div id="payUnconfigured" class="hidden text-sm text-yellow-300 mb-3">支付宝尚未在服务端配置（当前为 mock 演示模式），真实收款需配置 ALIPAY_* 环境变量。</div>
+        <div class="flex gap-2 flex-wrap items-end mb-4">
+          <div>
+            <div class="text-xs text-gray-400 mb-1">金额（元）</div>
+            <input id="payAmount" type="number" min="1" step="0.01" value="10" class="bg-slate-800 rounded-lg px-3 py-2 w-32" />
+          </div>
+          <button onclick="createPayment()" class="btn">生成支付二维码</button>
+        </div>
+        <div id="payResult" class="hidden"></div>
       </div>
 
       <h2 class="text-xl font-semibold mb-3">套餐商城（余额兑换）</h2>
@@ -133,6 +148,18 @@
                        <div class="flex items-center gap-3 mt-2">
                          <button class="text-sm text-green-400 hover:underline" onclick="copyKey(this)" data-key="${esc(c.api_key)}">复制令牌</button>
                          <button class="text-sm text-yellow-400 hover:underline" onclick="toggleRecharge(this, ${c.id})">续费/叠加额度</button>
+                         <button class="text-sm text-sky-400 hover:underline" onclick="toggleSubkeys(this, ${c.id})">子 Key 分发</button>
+                       </div>
+                       <div class="mt-3 hidden" data-subkey-panel>
+                         <div class="text-xs text-gray-400 mb-2">从主令牌额度内划拨，创建受限子 Key（额度上限/模型白名单/有效期），可随时启停或删除。</div>
+                         <div class="flex flex-wrap gap-2 items-center mb-2">
+                           <input class="flex-1 min-w-[120px] bg-slate-800 rounded-lg px-3 py-2 text-sm" placeholder="名称(如:手机)" data-sk-name />
+                           <input class="w-28 bg-slate-800 rounded-lg px-3 py-2 text-sm" type="number" placeholder="额度上限" data-sk-quota />
+                           <input class="flex-1 min-w-[160px] bg-slate-800 rounded-lg px-3 py-2 text-sm" placeholder="模型白名单(逗号分隔,留空不限)" data-sk-models />
+                           <button class="btn text-sm" onclick="createSubkey(this, ${c.id})">创建子 Key</button>
+                         </div>
+                         <div class="text-xs text-gray-500 mb-2" data-sk-budget></div>
+                         <div data-sk-list class="space-y-1"></div>
                        </div>
                        <div class="mt-3 hidden" data-recharge-panel>
                          <div class="flex flex-wrap gap-2 items-center">
@@ -178,6 +205,90 @@
 
     // ===== 商务面板 =====
     function yuan(cents) { return '¥' + ((cents || 0) / 100).toFixed(2); }
+
+    // ===== 支付宝充值 =====
+    let payPollTimer = null;
+    async function checkPayStatus() {
+      try {
+        const r = await fetch('/api/payment/status');
+        const d = await r.json();
+        const cfg = d.data || {};
+        if (!cfg.configured) {
+          document.getElementById('payUnconfigured').classList.remove('hidden');
+          document.getElementById('payUnconfigured').textContent = cfg.mock
+            ? '支付宝未配置真实密钥，当前为 mock 演示模式（不会真实扣款）。生产请配置 ALIPAY_*。'
+            : '支付宝尚未在服务端配置，需配置 ALIPAY_* 环境变量后才能收款。';
+        }
+      } catch (e) { /* 状态检查失败不影响主流程 */ }
+    }
+    checkPayStatus();
+
+    async function createPayment() {
+      const amountYuan = Number(document.getElementById('payAmount').value);
+      if (!amountYuan || amountYuan <= 0) return alert('请输入有效金额');
+      try {
+        const res = await fetch('/api/payment/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ amountCents: Math.round(amountYuan * 100), subject: '账户余额充值' })
+        });
+        const data = await res.json();
+        if (!data.success) return alert('创建支付失败：' + data.error);
+        const p = data.data;
+        const box = document.getElementById('payResult');
+        box.classList.remove('hidden');
+        const qr = p.qrCode || '';
+        box.innerHTML = `
+          <div class="text-sm text-gray-300 mb-2">订单号 <span class="font-mono">${esc(p.outTradeNo)}</span> · ${yuan(p.amountCents)}</div>
+          ${qr.startsWith('mock://')
+            ? `<div class="text-sm text-yellow-300 mb-3">Mock 模式：点击下方按钮模拟支付成功</div>
+               <button class="btn text-sm" onclick="mockPay('${esc(p.outTradeNo)}', ${p.amountCents})">模拟支付成功</button>`
+            : `<div class="text-sm text-gray-400 mb-2">请用支付宝扫码，或<a class="text-blue-400 hover:underline" href="${esc(qr)}" target="_blank">打开支付链接</a></div>
+               <div class="text-xs text-gray-500">支付完成后余额自动到账，可点「查询支付结果」主动对账。</div>`}
+          <div class="mt-3 flex gap-3">
+            <button class="text-sm text-green-400 hover:underline" onclick="syncPay('${esc(p.outTradeNo)}')">查询支付结果</button>
+          </div>`;
+        if (payPollTimer) clearInterval(payPollTimer);
+        payPollTimer = setInterval(() => syncPay(p.outTradeNo, true), 5000);
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function syncPay(outTradeNo, silent = false) {
+      try {
+        const res = await fetch('/api/payment/sync/' + encodeURIComponent(outTradeNo), {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const data = await res.json();
+        if (data.success && data.data?.changed) {
+          if (payPollTimer) { clearInterval(payPollTimer); payPollTimer = null; }
+          if (!silent) alert('支付成功，余额已到账');
+          load();
+        } else if (!silent) {
+          alert('尚未查询到支付成功，请稍后重试');
+        }
+      } catch (e) { if (!silent) alert('查询失败：' + e.message); }
+    }
+
+    async function mockPay(outTradeNo, amountCents) {
+      try {
+        const res = await fetch('/api/payment/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            out_trade_no: outTradeNo,
+            trade_status: 'TRADE_SUCCESS',
+            total_amount: (amountCents / 100).toFixed(2),
+            trade_no: 'MOCK-' + outTradeNo,
+            sign: 'MOCK-SIGN'
+          })
+        });
+        if (!res.ok) throw new Error('模拟支付通知被拒绝');
+        alert('模拟支付成功，余额已到账');
+        if (payPollTimer) { clearInterval(payPollTimer); payPollTimer = null; }
+        load();
+      } catch (e) { alert('模拟支付失败：' + e.message); }
+    }
     let myInviteCode = '';
 
     async function loadCommerce(orders) {
@@ -319,6 +430,90 @@
           ? `续费成功：${data.data.mode}，当前额度 ${data.data.remainQuota}`
           : ('续费失败：' + data.error));
         if (data.success) load();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    // ===== 子 Key 分发 =====
+    function toggleSubkeys(btn, credentialId) {
+      const card = btn.closest('.glass');
+      const panel = card.querySelector('[data-subkey-panel]');
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      if (willShow) loadSubkeys(card, credentialId);
+    }
+
+    async function loadSubkeys(card, credentialId) {
+      const listEl = card.querySelector('[data-sk-list]');
+      const budgetEl = card.querySelector('[data-sk-budget]');
+      try {
+        const res = await fetch(`/api/subkeys/${credentialId}`, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const data = await res.json();
+        if (!data.success) { listEl.innerHTML = `<div class="text-red-400 text-xs">${esc(data.error || '加载失败')}</div>`; return; }
+        const b = data.data.budget;
+        budgetEl.textContent = `额度预算：已分配 ${b.used} / 主令牌 ${b.cap}（可分配 ${b.remaining}）· 最多 ${data.data.max} 个`;
+        const items = data.data.items;
+        if (!items.length) { listEl.innerHTML = '<div class="text-xs text-gray-500">暂无子 Key</div>'; return; }
+        listEl.innerHTML = items.map(s => `
+          <div class="flex items-center justify-between gap-2 bg-slate-800/60 rounded-lg px-3 py-2 text-xs">
+            <div class="min-w-0">
+              <span class="text-gray-200">${esc(s.name)}</span>
+              <span class="text-gray-500 ml-2">尾号 ${esc(s.key_suffix || '-')} · 额度 ${s.quota_limit}${s.models ? ' · 模型 ' + esc(s.models) : ''}</span>
+              <span class="${s.status === 'active' ? 'text-green-400' : 'text-gray-500'} ml-2">${s.status === 'active' ? '启用' : '已停用'}</span>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button class="text-sky-400 hover:underline" onclick="toggleSubkeyStatus(this, ${credentialId}, ${s.id}, ${s.status === 'active' ? false : true})">${s.status === 'active' ? '停用' : '启用'}</button>
+              <button class="text-red-400 hover:underline" onclick="deleteSubkey(this, ${credentialId}, ${s.id})">删除</button>
+            </div>
+          </div>`).join('');
+      } catch (e) { listEl.innerHTML = `<div class="text-red-400 text-xs">${esc(e.message)}</div>`; }
+    }
+
+    async function createSubkey(btn, credentialId) {
+      const card = btn.closest('.glass');
+      const name = card.querySelector('[data-sk-name]').value.trim();
+      const quotaLimit = Number(card.querySelector('[data-sk-quota]').value);
+      const models = card.querySelector('[data-sk-models]').value.trim();
+      if (!quotaLimit || quotaLimit <= 0) return alert('请填写正整数额度上限');
+      try {
+        const res = await fetch(`/api/subkeys/${credentialId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ name, quotaLimit, models })
+        });
+        const data = await res.json();
+        alert(data.success ? `子 Key 已创建，尾号 ${data.data.keyTail}` : ('创建失败：' + data.error));
+        if (data.success) {
+          card.querySelector('[data-sk-name]').value = '';
+          card.querySelector('[data-sk-quota]').value = '';
+          loadSubkeys(card, credentialId);
+        }
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function toggleSubkeyStatus(btn, credentialId, subId, enabled) {
+      try {
+        const res = await fetch(`/api/subkeys/${credentialId}/${subId}/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ enabled: enabled === true })
+        });
+        const data = await res.json();
+        if (!data.success) return alert('操作失败：' + data.error);
+        loadSubkeys(btn.closest('.glass'), credentialId);
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function deleteSubkey(btn, credentialId, subId) {
+      if (!confirm('删除后不可恢复，确认删除该子 Key？')) return;
+      try {
+        const res = await fetch(`/api/subkeys/${credentialId}/${subId}`, {
+          method: 'DELETE', headers: { Authorization: 'Bearer ' + token }
+        });
+        const data = await res.json();
+        if (!data.success) return alert('删除失败：' + data.error);
+        loadSubkeys(btn.closest('.glass'), credentialId);
       } catch (e) { alert('请求失败：' + e.message); }
     }
 

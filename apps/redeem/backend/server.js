@@ -12,12 +12,18 @@ const createAccountRouter = require('./routes/account');
 const createFinanceRouter = require('./routes/finance');
 const createCommerceRouter = require('./routes/commerce');
 const createCommerceAdminRouter = require('./routes/commerce-admin');
+const createPaymentRouter = require('./routes/payment');
+const paymentService = require('./services/payment-service');
 const commerce = require('./services/commerce');
 const notifier = require('./services/notifier');
 const { wireAutoIssue } = require('./services/auto-issue');
 const createBusinessRouter = require('./routes/business');
 const createInventoryRouter = require('./routes/inventory');
+const createSubkeyRouter = require('./routes/subkeys');
 const business = require('./services/business-store');
+const subkeys = require('./services/subkey-store');
+const credentials = require('./services/credential-store');
+const oneapi = require('./services/oneapi-client');
 const db = require('./db');
 
 const app = express();
@@ -28,6 +34,7 @@ db.ensureBootstrapAdmin();
 db.cleanStaleIdempotency();
 business.initDatabase(); // 运营展示 + 充值续费（独立 DB）
 commerce.initCommerce(db); // 商务域：订阅/钱包/邀请/退款台账 + 订单结算挂接
+paymentService.init(); // 支付域：支付宝支付单账本
 // 启动时回收僵尸订单，并每 10 分钟巡检一次，避免卡密被永久占用
 const STALE_MIN = Number(process.env.STALE_ORDER_MINUTES) || 30;
 const recovered = db.recoverStaleOrders(STALE_MIN);
@@ -88,10 +95,13 @@ app.use('/api/finance', createFinanceRouter({ db, requireAuth, requireAdmin }));
 // 商务域：用户侧 + 管理侧
 app.use('/api/commerce', createCommerceRouter({ db, requireAuth }));
 app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requireAdmin }));
+// 支付宝支付：异步通知免登录（内部按验签鉴权），其余接口需登录
+app.use('/api/payment', createPaymentRouter({ requireAuth, requireAdmin }));
 // 运营展示 + 充值续费（套餐目录/站点配置/已有令牌续费）
 app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requireAdmin }));
 // 卡密库存：筛选/分页/汇总/CSV 导出
 app.use('/api/inventory', createInventoryRouter({ db, requireAuth, requireAdmin }));
+app.use('/api/subkeys', createSubkeyRouter({ db, requireAuth, oneapi, credentials, subkeys }));
 wireAutoIssue(db);
 
 // Serve frontend pages

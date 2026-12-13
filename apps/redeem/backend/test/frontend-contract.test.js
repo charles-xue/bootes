@@ -111,3 +111,17 @@ test('server.js 挂载子 Key 路由', () => {
   const server = fs.readFileSync(SERVER, 'utf8');
   assert.match(server, /app\.use\('\/api\/subkeys'/);
 });
+
+test('用户中心提供用量明细面板并调用明细接口', () => {
+  const html = read('account.html');
+  assert.match(html, /function loadUsageDetail/);
+  assert.match(html, /fetch\(`\/api\/usage-detail\/detail/);
+  assert.match(html, /fetch\('\/api\/usage-detail\/summary'/);
+  assert.match(html, /usageModelFilter/);
+  assert.match(html, /usageStatusFilter/);
+});
+
+test('server.js 挂载用量明细路由', () => {
+  const server = fs.readFileSync(SERVER, 'utf8');
+  assert.match(server, /app\.use\('\/api\/usage-detail'/);
+});

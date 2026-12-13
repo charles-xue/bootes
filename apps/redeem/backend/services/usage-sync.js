@@ -38,6 +38,28 @@ db.exec(`
   )
 `);
 
+// 细粒度用量明细（对标 sub2api-relay 的 UsageRecord）：用户可见的每次调用，
+// 供「近期调用 + 按模型筛选 + 按模型汇总」使用。与 commerce-db 的成本汇总表互补。
+db.exec(`
+  CREATE TABLE IF NOT EXISTS usage_detail (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    log_id INTEGER UNIQUE,
+    user_id INTEGER,
+    order_id VARCHAR(36),
+    model VARCHAR(100),
+    status_code INTEGER,
+    prompt_tokens INTEGER DEFAULT 0,
+    completion_tokens INTEGER DEFAULT 0,
+    cache_read_tokens INTEGER DEFAULT 0,
+    cache_creation_tokens INTEGER DEFAULT 0,
+    quota INTEGER DEFAULT 0,
+    cost_cents INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )
+`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_usage_detail_user ON usage_detail(user_id)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_usage_detail_model ON usage_detail(model)`);
+
 // 每 1 One API quota 折算的人民币「分」。默认 0.002 分/配额（即 1000 配额 = 2 分 = ¥0.02）。
 // 可按上游实际结算价通过 COST_PER_QUOTA_CENTS 调整。
 const COST_PER_QUOTA_CENTS = Math.max(0, Number(process.env.COST_PER_QUOTA_CENTS ?? 0.002));
@@ -142,6 +164,21 @@ async function syncUsage(mainDb) {
             costCents: costInt,
           });
           result.costCents += costInt;
+          // 写入用户可见的细粒度明细（失败不影响成本汇总主流程）
+          try {
+            db.prepare(`
+              INSERT OR IGNORE INTO usage_detail
+                (log_id, user_id, order_id, model, status_code, prompt_tokens, completion_tokens,
+                 cache_read_tokens, cache_creation_tokens, quota, cost_cents, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime(?, 'unixepoch'))
+            `).run(
+              logId || null, owner?.userId || null, owner?.orderId || null,
+              log.model_name || 'unknown', Number(log.status_code) || null,
+              Number(log.prompt_tokens) || 0, Number(log.completion_tokens) || 0,
+              Number(log.cache_read_tokens) || 0, Number(log.cache_creation_tokens) || 0,
+              quota, costInt, Number(log.created_at) || Math.floor(Date.now() / 1000)
+            );
+          } catch (_) { /* 明细写入失败不影响主流程 */ }
         } catch (_) { result.skipped += 1; }
 
         // 刷新额度账本：用日志里的 token_name 找 ledger 条目，按 quota 扣减剩余
@@ -169,8 +206,49 @@ async function syncUsage(mainDb) {
   }
 }
 
+// 用户可见的用量明细：按 user_id 强制过滤；支持 model / status 筛选与分页。
+function listDetail({ userId, model = 'all', statusCode = 'all', page = 1, pageSize = 20 } = {}) {
+  if (!userId) return { items: [], meta: { page, pageSize, total: 0, totalPages: 1 }, models: [] };
+  const where = ['user_id = ?'];
+  const args = [userId];
+  if (model && model !== 'all') { where.push('model = ?'); args.push(String(model)); }
+  if (statusCode && statusCode !== 'all') {
+    where.push('status_code = ?');
+    args.push(Number(statusCode) || 0);
+  }
+  const clause = where.join(' AND ');
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM usage_detail WHERE ${clause}`).get(...args).n;
+  const p = Math.max(1, Number(page) || 1);
+  const size = Math.min(50, Math.max(1, Number(pageSize) || 20));
+  const items = db.prepare(`
+    SELECT id, model, status_code, prompt_tokens, completion_tokens, cache_read_tokens,
+      cache_creation_tokens, quota, cost_cents, created_at
+    FROM usage_detail WHERE ${clause} ORDER BY id DESC LIMIT ? OFFSET ?
+  `).all(...args, size, (p - 1) * size);
+  const models = db.prepare(`
+    SELECT DISTINCT model FROM usage_detail WHERE user_id = ? ORDER BY model
+  `).all(userId).map((r) => r.model).filter(Boolean);
+  return {
+    items,
+    meta: { page: p, pageSize: size, total, totalPages: Math.max(1, Math.ceil(total / size)) },
+    models,
+  };
+}
+
+// 按模型汇总：用户维度的 token / 成本分布，对标竞品的 usage-summary。
+function summaryByModel(userId) {
+  if (!userId) return [];
+  return db.prepare(`
+    SELECT model, COUNT(*) AS requests,
+      SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens,
+      SUM(cache_read_tokens) AS cache_read_tokens, SUM(cost_cents) AS cost_cents
+    FROM usage_detail WHERE user_id = ? GROUP BY model ORDER BY cost_cents DESC
+  `).all(userId);
+}
+
 function close() { db.close(); }
 
 module.exports = {
-  syncUsage, getState, setState, COST_PER_QUOTA_CENTS, close, _dbPath: dbPath,
+  db, syncUsage, getState, setState, listDetail, summaryByModel,
+  COST_PER_QUOTA_CENTS, close, _dbPath: dbPath,
 };

@@ -63,6 +63,17 @@ services:
       - ALIPAY_RETURN_URL=${ALIPAY_RETURN_URL:-}
       - ALIPAY_MOCK=${ALIPAY_MOCK:-false}
       - PAYMENT_DB_PATH=/app/data/payment.db
+      - OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID:-}
+      - OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET:-}
+      - OAUTH_AUTHORIZE_URL=${OAUTH_AUTHORIZE_URL:-}
+      - OAUTH_TOKEN_URL=${OAUTH_TOKEN_URL:-}
+      - OAUTH_REDIRECT_URI=${OAUTH_REDIRECT_URI:-}
+      - OAUTH_SCOPES=${OAUTH_SCOPES:-openid profile offline_access}
+      - OAUTH_MOCK=${OAUTH_MOCK:-false}
+      - RELAY_TOKEN_SECRET=${RELAY_TOKEN_SECRET:-}
+      - GATEWAY_KEY_SECRET=${GATEWAY_KEY_SECRET:-}
+      - RELAY_DB_PATH=/app/data/relay.db
+      - RELAY_TIMEOUT_MS=${RELAY_TIMEOUT_MS:-60000}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

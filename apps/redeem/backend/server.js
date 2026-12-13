@@ -13,6 +13,9 @@ const createFinanceRouter = require('./routes/finance');
 const createCommerceRouter = require('./routes/commerce');
 const createCommerceAdminRouter = require('./routes/commerce-admin');
 const createPaymentRouter = require('./routes/payment');
+const createRelayGatewayRouter = require('./routes/relay-gateway');
+const createRelayAdminRouter = require('./routes/relay-admin');
+const relayStore = require('./services/relay-store');
 const paymentService = require('./services/payment-service');
 const commerce = require('./services/commerce');
 const notifier = require('./services/notifier');
@@ -37,6 +40,7 @@ db.cleanStaleIdempotency();
 business.initDatabase(); // 运营展示 + 充值续费（独立 DB）
 commerce.initCommerce(db); // 商务域：订阅/钱包/邀请/退款台账 + 订单结算挂接
 paymentService.init(); // 支付域：支付宝支付单账本
+relayStore.initDatabase(); // 反代域：账号池/网关 key/用量（无账号时网关不可用）
 // 启动时回收僵尸订单，并每 10 分钟巡检一次，避免卡密被永久占用
 const STALE_MIN = Number(process.env.STALE_ORDER_MINUTES) || 30;
 const recovered = db.recoverStaleOrders(STALE_MIN);
@@ -81,6 +85,10 @@ app.use(cors({
     callback(new Error('CORS: 来源未被允许'));
   }
 }));
+// 反代网关入口：必须在 express.json() 之前挂载，才能拿到原始请求体做字节级转发
+app.use('/v1', createRelayGatewayRouter());
+app.use('/oauth', createRelayGatewayRouter());
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, '../frontend')));
@@ -101,6 +109,8 @@ app.use('/api/commerce', createCommerceRouter({ db, requireAuth }));
 app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requireAdmin }));
 // 支付宝支付：异步通知免登录（内部按验签鉴权），其余接口需登录
 app.use('/api/payment', createPaymentRouter({ requireAuth, requireAdmin }));
+// 反代管理：OAuth 授权、账号池、网关 key、用量
+app.use('/api/relay-admin', createRelayAdminRouter({ requireAuth, requireAdmin, db }));
 // 运营展示 + 充值续费（套餐目录/站点配置/已有令牌续费）
 // 邀请码解析器：下单预览时反查邀请人 user_id。commerce 未初始化邀请表时安全降级。
 const cdbForInvite = require('./services/commerce-db');
@@ -141,6 +151,10 @@ app.get('/account', (req, res) => {
 
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/admin.html'));
+});
+
+app.get('/workspaces', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/workspaces.html'));
 });
 
 // Health check：公开请求只返回最小探活信息（避免泄露积压/通道等内部数据）；

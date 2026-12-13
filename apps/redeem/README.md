@@ -131,6 +131,14 @@ node server.js
 | `GET /api/payment/admin/refunds` | 退款台账（管理员） |
 | `POST /api/payment/admin/refund/:outTradeNo` | 退款（管理员） |
 
+## 订阅账号反代网关（可选，风险自担）
+
+标准 OAuth 2.0 授权码 + PKCE 框架：用户到官方授权页显式同意 → 服务端换取 token（AES-GCM 加密落库）→ 账号池按平台/模型调度 → `/v1/*` 用网关 key 鉴权转发 → 用量审计与额度扣减。
+
+> ⚠️ **把订阅账号配额通过 API 分发可能违反上游服务条款，风险自负。使用前必读 `docs/RELAY-COMPLIANCE.md`。** 未配置 OAuth 凭据且账号池为空时，网关完全不工作。
+
+管理接口：`/api/relay-admin/{status,oauth/authorize-url,accounts,keys,usage}`；网关入口：`/v1/models`、`/v1/chat/completions`（网关 key 用 `Authorization: Bearer bk-...`）。
+
 ## 充值通道
 
 目前支持以下充值通道（需配置对应的 API）：

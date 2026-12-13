@@ -26,6 +26,7 @@ const createSubkeyRouter = require('./routes/subkeys');
 const createUsageDetailRouter = require('./routes/usage-detail');
 const createWorkspaceRouter = require('./routes/workspaces');
 const createReminderRouter = require('./routes/reminders');
+const createOpsRouter = require('./routes/ops');
 const business = require('./services/business-store');
 const reminders = require('./services/reminder-store');
 const usageLedger = require('./services/usage-ledger');
@@ -108,6 +109,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/redeem', redeemRoutes);
 // 渠道负载均衡选路（自包含 router，管理员鉴权）——放在 /api/admin 之前避免通配冲突
 app.use('/api/admin/channel-selector', requireAuth, requireAdmin, require('./routes/channel-selector'));
+// 批量兑换任务（自包含 router，管理员鉴权，默认预演不发货）
+app.use('/api/admin/batch-redeem', requireAuth, requireAdmin, require('./routes/batch-redeem'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
 // 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）
@@ -137,6 +140,7 @@ app.use('/api/subkeys', createSubkeyRouter({ db, requireAuth, oneapi, credential
 app.use('/api/usage-detail', createUsageDetailRouter({ requireAuth, usageSync }));
 app.use('/api/reminders', createReminderRouter({ requireAuth, requireAdmin, reminders, usageLedger, cdb: cdbForInvite, notifier }));
 app.use('/api/workspaces', createWorkspaceRouter({ requireAuth, requireAdmin }));
+app.use('/api/ops', createOpsRouter({ requireAuth, requireAdmin }));
 wireAutoIssue(db);
 
 // Serve frontend pages

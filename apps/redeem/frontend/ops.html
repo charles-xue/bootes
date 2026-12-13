@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bootes 运营工具箱</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 1040px; color: #e6e6e6; background: #0d1117; }
+    h1 { font-size: 1.4rem; color: #00d97e; }
+    .card { border: 1px solid #2a3441; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #111823; }
+    .card h3 { margin-top: 0; font-size: 1.05rem; }
+    input, button, select, textarea { padding: .4rem .6rem; margin: .2rem; font-family: inherit; background: #0d1117; color: #e6e6e6; border: 1px solid #2a3441; border-radius: 4px; }
+    button { background: #00d97e; color: #06231a; border: 0; cursor: pointer; font-weight: 600; }
+    textarea { width: 100%; box-sizing: border-box; }
+    .out { background: #090d13; border-radius: 4px; padding: .6rem; min-height: 2rem; font-family: monospace; white-space: pre-wrap; max-height: 320px; overflow: auto; margin-top: 1rem; }
+    .tag { font-size: .78rem; color: #889; }
+    a { color: #00d97e; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>运营工具箱 <span class="tag">智能路由 · 返佣 · 限流 · 毛利 · 开发者门户 · 发票 · 订阅 · 审计</span></h1>
+  <p><a href="/admin">← 返回管理后台</a></p>
+  <p class="tag">需登录；标「管理员」的端点需 admin 权限。令牌通过页面顶部输入，随请求以 Bearer 发送。</p>
+
+  <div class="card">
+    <label>访问令牌 <input id="token" type="password" placeholder="Bearer token" style="width:24rem" /></label>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>① 多上游智能路由 <span class="tag">管理员</span></h3>
+      <textarea id="ch" rows="3">[{"id":"a","name":"A","latencyMs":200,"successRate":0.99,"price":1,"capacity":1000},{"id":"b","name":"B","latencyMs":500,"successRate":0.95,"price":0.5,"capacity":1000}]</textarea>
+      <button onclick="call('POST','/api/ops/upstream/select',{channels:JSON.parse(val('ch'))})">选路</button>
+    </div>
+
+    <div class="card">
+      <h3>② 分销返佣码</h3>
+      <input id="affUser" value="u123" />
+      <button onclick="call('POST','/api/ops/affiliate/code',{userId:val('affUser'),salt:'x'})">生成码</button>
+      <input id="affAmt" type="number" value="100" />
+      <select id="affTier"><option>gold</option><option>silver</option><option>normal</option></select>
+      <button onclick="call('POST','/api/ops/affiliate/commission',{amount:Number(val('affAmt')),tier:val('affTier')})">算返佣</button>
+    </div>
+
+    <div class="card">
+      <h3>③ 实时限流冻结</h3>
+      <p class="tag">limit=2, window=60s，连点三次看冻结</p>
+      <button onclick="ratelimitDemo()">请求一次</button>
+      <span id="rlState" class="tag"></span>
+    </div>
+
+    <div class="card">
+      <h3>④ 毛利看板 <span class="tag">管理员</span></h3>
+      <textarea id="marginRows" rows="3">[{"key":"gpt-4","revenue":150,"cost":80},{"key":"claude","revenue":200,"cost":180}]</textarea>
+      <button onclick="call('POST','/api/ops/margin',{rows:JSON.parse(val('marginRows'))})">分析</button>
+    </div>
+
+    <div class="card">
+      <h3>⑤ 开发者门户</h3>
+      <button onclick="call('GET','/api/ops/developer-portal')">查看示例</button>
+    </div>
+
+    <div class="card">
+      <h3>⑥ 发票管理 <span class="tag">管理员</span></h3>
+      <select id="invCur"><option>pending</option><option>approved</option><option>issued</option></select>
+      <select id="invAct"><option>approved</option><option>rejected</option><option>issued</option></select>
+      <button onclick="call('POST','/api/ops/invoice/transition',{current:val('invCur'),action:val('invAct')})">状态迁移</button>
+    </div>
+
+    <div class="card">
+      <h3>⑦ 订阅套餐</h3>
+      <button onclick="call('GET','/api/ops/plans')">套餐列表</button>
+      <input id="planId" value="basic" />
+      <input id="planStart" type="date" value="2025-12-16" />
+      <button onclick="call('POST','/api/ops/subscription/status',{planId:val('planId'),startDate:val('planStart')+'T00:00:00Z'})">查询状态</button>
+    </div>
+
+    <div class="card">
+      <h3>⑧ 审计日志 <span class="tag">管理员</span></h3>
+      <button onclick="call('POST','/api/ops/audit/entry',{actor:'admin',action:'issue',target:'order-1',detail:{n:1}})">记一条</button>
+      <textarea id="auditEntries" rows="2">[{"id":"a1","actor":"admin","action":"issue"},{"id":"a2","actor":"user","action":"redeem"}]</textarea>
+      <button onclick="call('POST','/api/ops/audit/filter',{entries:JSON.parse(val('auditEntries')),actor:'admin'})">过滤</button>
+    </div>
+  </div>
+
+  <div class="card"><h3>结果</h3><div class="out" id="out">点击按钮查看结果</div></div>
+
+  <script>
+    function val(id) { return document.getElementById(id).value; }
+    let rlState = { hits: [] };
+    async function request(method, path, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      const t = val('token').trim();
+      if (t) headers['Authorization'] = 'Bearer ' + t;
+      const opt = { method, headers };
+      if (method === 'POST') opt.body = JSON.stringify(body || {});
+      const res = await fetch(path, opt);
+      const text = await res.text();
+      try { return JSON.parse(text); } catch { return text; }
+    }
+    async function call(method, path, body) {
+      const out = document.getElementById('out');
+      out.textContent = '运行中…';
+      try { out.textContent = JSON.stringify(await request(method, path, body), null, 2); }
+      catch (e) { out.textContent = String(e); }
+    }
+    async function ratelimitDemo() {
+      const r = await request('POST', '/api/ops/ratelimit/check', { state: rlState, limit: 2, windowMs: 60000 });
+      rlState = r.nextState || rlState;
+      document.getElementById('rlState').textContent = r.frozen ? '已冻结' : '放行 ' + r.count + '/' + r.limit;
+      document.getElementById('out').textContent = JSON.stringify(r, null, 2);
+    }
+  </script>
+</body>
+</html>

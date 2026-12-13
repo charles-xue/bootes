@@ -190,6 +190,7 @@
       <button class="tab-btn" onclick="showTab('codes')">生成卡密</button>
       <button class="tab-btn" onclick="showTab('channels')">充值通道</button>
       <button class="tab-btn" onclick="showTab('analytics')">数据分析</button>
+      <button class="tab-btn" onclick="showTab('commerce')">商务运营</button>
     </div>
     
     <!-- Orders Tab -->
@@ -298,6 +299,75 @@
         </table>
       </div>
     </div>
+
+    <!-- Commerce Tab -->
+    <div id="tab-commerce" style="display: none;">
+      <div class="card">
+        <div class="card-title">毛利看板（收入 = 订单，成本 = 用量上报）</div>
+        <table>
+          <thead><tr><th>日期</th><th>订单</th><th>成功</th><th>收入</th><th>成本</th><th>毛利</th><th>请求/token</th></tr></thead>
+          <tbody id="marginTable"><tr><td colspan="7" class="loading">加载中...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <div class="card-title">套餐管理</div>
+        <table>
+          <thead><tr><th>编码</th><th>名称</th><th>类型</th><th>价格</th><th>状态</th></tr></thead>
+          <tbody id="planTable"><tr><td colspan="5" class="loading">加载中...</td></tr></tbody>
+        </table>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="planCode" placeholder="编码" style="width:120px">
+          <input id="planName" placeholder="名称" style="width:160px">
+          <select id="planKind"><option value="package">额度包</option><option value="subscription">订阅</option></select>
+          <input id="planDays" type="number" placeholder="天数" style="width:80px">
+          <input id="planPrice" type="number" placeholder="价格(分)" style="width:110px">
+          <button onclick="addPlan()">新增套餐</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <div class="card-title">优惠券管理</div>
+        <table>
+          <thead><tr><th>券码</th><th>类型</th><th>面值</th><th>已用/上限</th><th>状态</th></tr></thead>
+          <tbody id="couponTable"><tr><td colspan="5" class="loading">加载中...</td></tr></tbody>
+        </table>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="couponCode" placeholder="券码" style="width:140px">
+          <select id="couponType"><option value="fixed">固定(分)</option><option value="percent">折扣(%)</option></select>
+          <input id="couponValue" type="number" placeholder="面值" style="width:100px">
+          <button onclick="addCoupon()">新增优惠券</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <div class="card-title">给用户调整余额（refId 唯一防重复）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="adjustUserId" type="number" placeholder="用户ID" style="width:110px">
+          <input id="adjustAmount" type="number" placeholder="金额(分，可为负)" style="width:150px">
+          <input id="adjustRef" placeholder="唯一业务单号" style="width:160px">
+          <button onclick="adjustWallet()">调整</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <div class="card-title">首页展示配置（站点标题/帮助文案 + 公开套餐目录）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <input id="siteTitle" placeholder="站点标题" style="width:220px">
+          <input id="siteHelp" placeholder="帮助文案" style="flex:1;min-width:220px">
+          <button onclick="saveSiteConfig()">保存配置</button>
+        </div>
+        <table>
+          <thead><tr><th>编码</th><th>名称</th><th>价格(元)</th><th>时长(天)</th><th>额度</th><th>状态</th></tr></thead>
+          <tbody id="catalogPlanTable"><tr><td colspan="6" class="loading">加载中...</td></tr></tbody>
+        </table>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="catPlanCode" placeholder="编码" style="width:150px">
+          <input id="catPlanName" placeholder="名称" style="width:170px">
+          <input id="catPlanPrice" type="number" placeholder="价格(元)" style="width:110px">
+          <input id="catPlanDays" type="number" placeholder="时长(天)" style="width:110px">
+          <input id="catPlanQuota" type="number" placeholder="额度" style="width:110px">
+          <button onclick="addCatalogPlan()">新增展示套餐</button>
+        </div>
+        <div class="text-xs" style="color:#9ca3af;margin-top:6px;">展示套餐用于首页目录；与上方「套餐管理」(余额兑换) 相互独立。</div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -381,14 +451,165 @@
       document.getElementById('tab-codes').style.display = 'none';
       document.getElementById('tab-channels').style.display = 'none';
       document.getElementById('tab-analytics').style.display = 'none';
+      document.getElementById('tab-commerce').style.display = 'none';
       
       document.getElementById('tab-' + tab).style.display = 'block';
       
       if (tab === 'orders') loadStats();
       if (tab === 'analytics') loadAnalytics();
       if (tab === 'channels') loadChannels();
+      if (tab === 'commerce') loadCommerce();
     }
     
+    // ===== 商务运营 =====
+    function adminYuan(cents) { return '¥' + ((cents || 0) / 100).toFixed(2); }
+
+    async function loadCommerce() {
+      try {
+        const [marginRes, planRes, couponRes, siteRes, catRes] = await Promise.all([
+          fetch('/api/commerce-admin/margins?days=7', { headers: authHeaders() }),
+          fetch('/api/commerce-admin/plans', { headers: authHeaders() }),
+          fetch('/api/commerce-admin/coupons', { headers: authHeaders() }),
+          fetch('/api/business/site', { headers: authHeaders() }),
+          fetch('/api/business/admin/plans', { headers: authHeaders() })
+        ]);
+        const margins = (await marginRes.json()).data || [];
+        const plans = (await planRes.json()).data || [];
+        const coupons = (await couponRes.json()).data || [];
+        const site = (await siteRes.json()).data || {};
+        const catalogPlans = (await catRes.json()).data || [];
+
+        document.getElementById('siteTitle').value = site.site_title || '';
+        document.getElementById('siteHelp').value = site.help_content || '';
+        document.getElementById('catalogPlanTable').innerHTML = catalogPlans.length
+          ? catalogPlans.map(p => `<tr>
+              <td>${p.code}</td><td>${p.name}</td>
+              <td>${Number(p.price || 0).toFixed(2)}</td>
+              <td>${p.duration_days ?? '-'}</td><td>${p.quota ?? '-'}</td>
+              <td>${p.enabled ? '启用' : '停用'}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="6" class="loading">暂无展示套餐</td></tr>';
+
+        document.getElementById('marginTable').innerHTML = margins.length
+          ? margins.map(m => `<tr>
+              <td>${m.date}</td><td>${m.total_orders}</td><td>${m.success_orders}</td>
+              <td>${adminYuan(m.revenue_cents)}</td>
+              <td style="color:#f87171">${adminYuan(m.cost_cents)}</td>
+              <td style="color:#4ade80">${adminYuan(m.gross_cents)}</td>
+              <td>${m.requests || 0} / ${m.tokens || 0}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="7" class="loading">暂无数据</td></tr>';
+
+        document.getElementById('planTable').innerHTML = plans.length
+          ? plans.map(p => `<tr>
+              <td>${p.code}</td><td>${p.name}</td>
+              <td>${p.kind === 'subscription' ? '订阅 ' + p.duration_days + '天' : '额度包'}</td>
+              <td>${adminYuan(p.price_cents)}</td>
+              <td>
+                <button onclick="togglePlan(${p.id},'${p.status === 'active' ? 'inactive' : 'active'}')">${p.status}</button>
+              </td>
+            </tr>`).join('')
+          : '<tr><td colspan="5" class="loading">暂无套餐</td></tr>';
+
+        document.getElementById('couponTable').innerHTML = coupons.length
+          ? coupons.map(c => `<tr>
+              <td>${c.code}</td>
+              <td>${c.type === 'fixed' ? '固定' : '折扣'}</td>
+              <td>${c.type === 'fixed' ? adminYuan(c.value) : c.value + '%'}</td>
+              <td>${c.used_count}/${c.max_uses || '∞'}</td>
+              <td>${c.status}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="5" class="loading">暂无优惠券</td></tr>';
+      } catch (e) {
+        console.error('商务运营加载失败', e);
+      }
+    }
+
+    async function addPlan() {
+      const body = {
+        code: document.getElementById('planCode').value.trim(),
+        name: document.getElementById('planName').value.trim(),
+        kind: document.getElementById('planKind').value,
+        durationDays: Number(document.getElementById('planDays').value) || 0,
+        priceCents: Number(document.getElementById('planPrice').value)
+      };
+      try {
+        const res = await fetch('/api/commerce-admin/plans', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
+        const data = await res.json();
+        alert(data.success ? '套餐已新增' : ('失败：' + data.error));
+        if (data.success) loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function togglePlan(id, status) {
+      try {
+        await fetch(`/api/commerce-admin/plans/${id}/status`, {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify({ status })
+        });
+        loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function addCoupon() {
+      const body = {
+        code: document.getElementById('couponCode').value.trim(),
+        type: document.getElementById('couponType').value,
+        value: Number(document.getElementById('couponValue').value)
+      };
+      try {
+        const res = await fetch('/api/commerce-admin/coupons', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
+        const data = await res.json();
+        alert(data.success ? '优惠券已新增' : ('失败：' + data.error));
+        if (data.success) loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function saveSiteConfig() {
+      const body = {
+        site_title: document.getElementById('siteTitle').value.trim(),
+        help_content: document.getElementById('siteHelp').value.trim()
+      };
+      try {
+        const res = await fetch('/api/business/admin/site', {
+          method: 'PUT', headers: authHeaders(), body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        alert(data.success ? '站点配置已保存' : ('失败：' + data.error));
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function addCatalogPlan() {
+      const body = {
+        code: document.getElementById('catPlanCode').value.trim(),
+        name: document.getElementById('catPlanName').value.trim(),
+        price: Number(document.getElementById('catPlanPrice').value) || 0,
+        duration_days: Number(document.getElementById('catPlanDays').value) || null,
+        quota: Number(document.getElementById('catPlanQuota').value) || null
+      };
+      try {
+        const res = await fetch('/api/business/admin/plans', {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        alert(data.success ? '展示套餐已新增' : ('失败：' + data.error));
+        if (data.success) loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function adjustWallet() {
+      const body = {
+        userId: Number(document.getElementById('adjustUserId').value),
+        amountCents: Number(document.getElementById('adjustAmount').value),
+        refId: document.getElementById('adjustRef').value.trim()
+      };
+      try {
+        const res = await fetch('/api/commerce-admin/wallet/adjust', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
+        const data = await res.json();
+        alert(data.success ? '余额已调整' : ('失败：' + data.error));
+        if (data.success) loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
     function refreshData() {
       loadStats();
     }

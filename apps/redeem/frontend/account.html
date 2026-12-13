@@ -47,6 +47,41 @@
         </div>
       </div>
 
+      <!-- 商务面板：钱包 / 订阅 / 邀请 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="glass rounded-xl p-5">
+          <div class="text-gray-400 text-sm">账户余额</div>
+          <div class="text-3xl font-bold text-yellow-300 mt-2" id="statBalance">-</div>
+          <div class="text-xs text-gray-500 mt-1">可用于兑换套餐与订阅</div>
+        </div>
+        <div class="glass rounded-xl p-5">
+          <div class="text-gray-400 text-sm">当前套餐</div>
+          <div class="text-lg font-bold text-green-300 mt-2" id="statPlan">-</div>
+          <div class="text-xs text-gray-500 mt-1" id="statPlanExpiry">&nbsp;</div>
+        </div>
+        <div class="glass rounded-xl p-5">
+          <div class="text-gray-400 text-sm">我的邀请码</div>
+          <div class="font-mono text-lg text-blue-300 mt-2" id="statInvite">-</div>
+          <button onclick="copyInvite()" class="text-xs text-blue-400 hover:underline mt-1">复制邀请码</button>
+        </div>
+      </div>
+
+      <h2 class="text-xl font-semibold mb-3">套餐商城（余额兑换）</h2>
+      <div id="planList" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8"></div>
+
+      <h2 class="text-xl font-semibold mb-3">钱包流水</h2>
+      <div id="walletList" class="space-y-2 mb-8"></div>
+
+      <h2 class="text-xl font-semibold mb-3">邀请好友</h2>
+      <div class="glass rounded-xl p-5 mb-8">
+        <p class="text-sm text-gray-300 mb-3">好友通过你的邀请码注册并完成兑换，你可获得返佣（仅一级）。</p>
+        <div class="flex gap-2">
+          <input id="inviteCodeInput" placeholder="输入好友的邀请码" class="flex-1 bg-slate-800 rounded-lg px-3 py-2 text-sm" />
+          <button onclick="bindInvite()" class="btn text-sm">绑定邀请人</button>
+        </div>
+        <div id="referralList" class="mt-4 text-sm text-gray-400"></div>
+      </div>
+
       <h2 class="text-xl font-semibold mb-3">已发放的 API 令牌</h2>
       <div id="credList" class="space-y-3 mb-8"></div>
 
@@ -77,6 +112,9 @@
         document.getElementById('statDone').textContent = data.orders.filter(o => o.status === 'completed').length;
         document.getElementById('statTokens').textContent = data.credentials.filter(c => c.status === 'issued').length;
 
+        // 商务概览 / 套餐 / 流水 / 邀请
+        loadCommerce(data.orders);
+
         const credList = document.getElementById('credList');
         credList.innerHTML = '';
         if (!data.credentials.length) {
@@ -92,7 +130,22 @@
                   <div class="text-sm text-gray-400">订单 ${esc(c.order_id)} · ${esc(c.provider)} · ${esc(c.created_at)}</div>
                   ${ok
                     ? `<div class="mt-2 font-mono text-green-300 break-all">${esc(c.api_key)}</div>
-                       <button class="text-sm text-green-400 hover:underline mt-2" onclick="copyKey(this)" data-key="${esc(c.api_key)}">复制令牌</button>`
+                       <div class="flex items-center gap-3 mt-2">
+                         <button class="text-sm text-green-400 hover:underline" onclick="copyKey(this)" data-key="${esc(c.api_key)}">复制令牌</button>
+                         <button class="text-sm text-yellow-400 hover:underline" onclick="toggleRecharge(this, ${c.id})">续费/叠加额度</button>
+                       </div>
+                       <div class="mt-3 hidden" data-recharge-panel>
+                         <div class="flex flex-wrap gap-2 items-center">
+                           <input class="flex-1 min-w-[180px] bg-slate-800 rounded-lg px-3 py-2 text-sm" placeholder="续费卡密" data-recharge-code />
+                           <select class="bg-slate-800 rounded-lg px-3 py-2 text-sm" data-recharge-mode>
+                             <option value="boost_quota">叠加额度</option>
+                             <option value="extend_duration">延长时长</option>
+                             <option value="overwrite">覆盖重置</option>
+                           </select>
+                           <button class="btn text-sm" onclick="doRecharge(this, ${c.id})">确认续费</button>
+                         </div>
+                         <div class="text-xs text-gray-500 mt-1">续费会直接更新此令牌的额度/有效期，失败自动退卡。</div>
+                       </div>`
                     : `<div class="mt-2 text-red-400 text-sm">发放失败：${esc(c.error_message || '未知原因')}</div>`}
                 </div>
               </div>`;
@@ -123,8 +176,150 @@
       }
     }
 
+    // ===== 商务面板 =====
+    function yuan(cents) { return '¥' + ((cents || 0) / 100).toFixed(2); }
+    let myInviteCode = '';
+
+    async function loadCommerce(orders) {
+      try {
+        const [overviewRes, plansRes, walletRes, refsRes] = await Promise.all([
+          fetch('/api/commerce/overview', { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/commerce/plans', { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/commerce/wallet?limit=20', { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/commerce/referrals', { headers: { Authorization: 'Bearer ' + token } })
+        ]);
+        const overview = (await overviewRes.json()).data || {};
+        const plans = (await plansRes.json()).data || [];
+        const wallet = (await walletRes.json()).data || {};
+        const refs = (await refsRes.json()).data || [];
+
+        document.getElementById('statBalance').textContent = yuan(overview.balanceCents);
+        document.getElementById('statInvite').textContent = overview.inviteCode || '-';
+        myInviteCode = overview.inviteCode || '';
+        const sub = overview.subscription;
+        document.getElementById('statPlan').textContent = sub ? sub.plan_name : '未订阅';
+        document.getElementById('statPlanExpiry').textContent = sub ? ('到期 ' + sub.expires_at) : '\u00a0';
+
+        const planList = document.getElementById('planList');
+        planList.innerHTML = '';
+        plans.forEach(p => {
+          const div = document.createElement('div');
+          div.className = 'glass rounded-xl p-5 flex flex-col';
+          const kind = p.kind === 'subscription' ? `订阅 ${p.duration_days} 天` : '额度包';
+          div.innerHTML = `
+            <div class="font-medium">${esc(p.name)}</div>
+            <div class="text-sm text-gray-400 mt-1">${esc(kind)}</div>
+            <div class="text-2xl font-bold text-green-300 mt-3">${yuan(p.price_cents)}</div>
+            <button class="btn text-sm mt-4" onclick="buyPlan('${esc(p.code)}')">余额兑换</button>`;
+          planList.appendChild(div);
+        });
+
+        const walletList = document.getElementById('walletList');
+        walletList.innerHTML = (wallet.transactions || []).length
+          ? wallet.transactions.map(t => `<div class="glass rounded-lg px-4 py-2 flex justify-between text-sm">
+              <span class="text-gray-300">${esc(t.note || t.type)} <span class="text-gray-500">${esc(t.created_at)}</span></span>
+              <span class="${t.amount >= 0 ? 'text-green-400' : 'text-red-400'}">${t.amount >= 0 ? '+' : ''}${yuan(t.amount)}</span>
+            </div>`).join('')
+          : '<div class="glass rounded-lg px-4 py-3 text-gray-400 text-sm">暂无流水</div>';
+
+        const referralList = document.getElementById('referralList');
+        referralList.textContent = refs.length
+          ? `已获返佣 ${refs.length} 笔，合计 ${yuan(refs.reduce((s, r) => s + r.reward_cents, 0))}`
+          : '暂无邀请返佣记录';
+
+        // 失败/退卡订单增加「退到余额」入口
+        const refundable = (orders || []).filter(o => o.status === 'failed' || o.status === 'refunded');
+        if (refundable.length) {
+          const box = document.createElement('div');
+          box.className = 'glass rounded-xl p-4 mb-8';
+          box.innerHTML = '<div class="font-medium mb-3">失败订单可退到余额</div>' +
+            refundable.map(o => `<div class="flex justify-between items-center py-2 text-sm border-t border-white/10">
+              <span class="text-gray-300">${esc(o.orderId)}</span>
+              <button class="text-yellow-400 hover:underline" onclick="refundToBalance('${esc(o.orderId)}')">退到余额</button>
+            </div>`).join('');
+          document.getElementById('orderList').after(box);
+        }
+      } catch (e) {
+        console.error('商务面板加载失败', e);
+      }
+    }
+
+    async function buyPlan(code) {
+      const coupon = prompt('优惠券码（可留空）：') || '';
+      try {
+        const res = await fetch('/api/commerce/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ planCode: code, couponCode: coupon || undefined })
+        });
+        const data = await res.json();
+        alert(data.success ? `兑换成功：${data.data.planName}，实付 ${yuan(data.data.paidCents)}` : ('兑换失败：' + data.error));
+        if (data.success) load();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function refundToBalance(orderId) {
+      if (!confirm('确认将该订单金额退到余额？原卡密将作废，无法再次兑换。')) return;
+      try {
+        const res = await fetch('/api/commerce/refund-to-balance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ orderId })
+        });
+        const data = await res.json();
+        alert(data.success ? `已退 ${yuan(data.data.amountCents)} 到余额` : ('退款失败：' + data.error));
+        if (data.success) load();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    async function bindInvite() {
+      const code = document.getElementById('inviteCodeInput').value.trim();
+      if (!code) return alert('请输入邀请码');
+      try {
+        const res = await fetch('/api/commerce/invite/bind', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json();
+        alert(data.success ? '绑定成功' : ('绑定失败：' + data.error));
+        if (data.success) load();
+      } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    function copyInvite() {
+      if (!myInviteCode) return;
+      navigator.clipboard.writeText(myInviteCode).then(() => alert('邀请码已复制：' + myInviteCode));
+    }
+
     function copyKey(btn) {
       navigator.clipboard.writeText(btn.dataset.key).then(() => { btn.textContent = '已复制 ✓'; });
+    }
+
+    // ===== 令牌续费 =====
+    function toggleRecharge(btn, credentialId) {
+      const card = btn.closest('.glass');
+      const panel = card.querySelector('[data-recharge-panel]');
+      panel.classList.toggle('hidden');
+    }
+
+    async function doRecharge(btn, credentialId) {
+      const card = btn.closest('.glass');
+      const code = card.querySelector('[data-recharge-code]').value.trim();
+      const mode = card.querySelector('[data-recharge-mode]').value;
+      if (!code) return alert('请输入续费卡密');
+      try {
+        const res = await fetch('/api/business/recharge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ code, credentialId, mode })
+        });
+        const data = await res.json();
+        alert(data.success
+          ? `续费成功：${data.data.mode}，当前额度 ${data.data.remainQuota}`
+          : ('续费失败：' + data.error));
+        if (data.success) load();
+      } catch (e) { alert('请求失败：' + e.message); }
     }
 
     function logout() {

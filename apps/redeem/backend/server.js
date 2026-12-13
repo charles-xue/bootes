@@ -9,7 +9,14 @@ const channelRoutes = require('./routes/channel');
 const authRoutes = require('./routes/auth');
 const { requireAuth, requireAdmin } = authRoutes;
 const createAccountRouter = require('./routes/account');
+const createFinanceRouter = require('./routes/finance');
+const createCommerceRouter = require('./routes/commerce');
+const createCommerceAdminRouter = require('./routes/commerce-admin');
+const commerce = require('./services/commerce');
+const notifier = require('./services/notifier');
 const { wireAutoIssue } = require('./services/auto-issue');
+const createBusinessRouter = require('./routes/business');
+const business = require('./services/business-store');
 const db = require('./db');
 
 const app = express();
@@ -18,6 +25,8 @@ const app = express();
 db.initDatabase();
 db.ensureBootstrapAdmin();
 db.cleanStaleIdempotency();
+business.initDatabase(); // 运营展示 + 充值续费（独立 DB）
+commerce.initCommerce(db); // 商务域：订阅/钱包/邀请/退款台账 + 订单结算挂接
 // 启动时回收僵尸订单，并每 10 分钟巡检一次，避免卡密被永久占用
 const STALE_MIN = Number(process.env.STALE_ORDER_MINUTES) || 30;
 const recovered = db.recoverStaleOrders(STALE_MIN);
@@ -31,6 +40,18 @@ setInterval(() => {
     console.error('[recovery] 回收失败:', error.message);
   }
 }, 10 * 60_000).unref();
+// 商务域定时：订阅过期扫描 + 通知队列 flush（网络调用不阻塞主流程）
+setInterval(() => {
+  try {
+    const n = commerce.expireSubscriptions();
+    if (n) console.log(`[commerce] ${n} 个订阅到期`);
+  } catch (error) {
+    console.error('[commerce] 订阅过期扫描失败:', error.message);
+  }
+  notifier.processNotifications().catch((error) =>
+    console.error('[notify] 队列处理失败:', error.message)
+  );
+}, 60_000).unref();
 const PORT = process.env.PORT || 3000;
 
 // Middleware —— CORS 白名单：默认仅同源，可通过 ALLOWED_ORIGINS 逗号分隔放行
@@ -53,6 +74,11 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
 // 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）
 app.use('/api/account', createAccountRouter({ db, requireAuth, requireAdmin }));
+// 商务域：用户侧 + 管理侧
+app.use('/api/commerce', createCommerceRouter({ db, requireAuth }));
+app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requireAdmin }));
+// 运营展示 + 充值续费（套餐目录/站点配置/已有令牌续费）
+app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requireAdmin }));
 wireAutoIssue(db);
 
 // Serve frontend pages

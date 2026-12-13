@@ -1,0 +1,118 @@
+/**
+ * Bootes 兑换系统 · 克制中性风皮肤（可回滚）
+ * - 在各页 visual-polish.css 之后一行引入；删掉那行即回到原样式。
+ * - 只覆盖"效果"层：渐变 / 毛玻璃 / 荧光 / 发光 / 位移动画，
+ *   换成中性灰底 + 低饱和绿 + 细边框，靠间距与字重层级撑质感。
+ * - 不动布局、不动业务逻辑、不碰 appearance-kit.js 的用户偏好主题。
+ * - 用 !important 压过页面内联 <style> 与 visual-polish.css。
+ */
+
+:root {
+  --rf-bg: #15171c;
+  --rf-surface: #1c1f26;
+  --rf-surface-2: #22262e;
+  --rf-border: rgba(255, 255, 255, 0.09);
+  --rf-text: #e8eaef;
+  --rf-text-dim: #9aa1ad;
+  --rf-accent: #3fb56b;
+  --rf-accent-hover: #4cc97a;
+  --rf-accent-ink: #0a1a10;
+}
+
+/* 1) 背景：中性灰实色，去掉深蓝渐变与径向光晕 */
+body {
+  background: var(--rf-bg) !important;
+  background-image: none !important;
+  color: var(--rf-text) !important;
+}
+
+/* 2) 玻璃卡片：实色 + 细边框，去掉 backdrop blur 与发光投影 */
+.glass {
+  background: var(--rf-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--rf-border) !important;
+  box-shadow: none !important;
+}
+
+/* 3) 主按钮：低饱和绿实色，去掉渐变/发光/悬浮位移 */
+.btn-primary {
+  background: var(--rf-accent) !important;
+  background-image: none !important;
+  color: var(--rf-accent-ink) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease !important;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--rf-accent-hover) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* 3b) 次级按钮：中性描边，去掉发光 */
+.btn-outline,
+.btn-secondary {
+  background: transparent !important;
+  background-image: none !important;
+  border: 1px solid var(--rf-border) !important;
+  color: var(--rf-text) !important;
+  box-shadow: none !important;
+}
+.btn-outline:hover,
+.btn-secondary:hover {
+  background: var(--rf-surface-2) !important;
+  box-shadow: none !important;
+}
+
+/* 4) 输入框：去掉焦点光圈，改成细边框变色 */
+.input-field {
+  background: var(--rf-bg) !important;
+  border: 1px solid var(--rf-border) !important;
+  color: var(--rf-text) !important;
+  box-shadow: none !important;
+}
+.input-field:focus {
+  border-color: var(--rf-accent) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* 5) 步骤/标签激活态：实色替代渐变 */
+.step-active,
+.tab-active {
+  background: var(--rf-accent) !important;
+  background-image: none !important;
+  color: var(--rf-accent-ink) !important;
+  box-shadow: none !important;
+}
+.tab-btn {
+  border: 1px solid var(--rf-border) !important;
+  box-shadow: none !important;
+}
+
+/* 6) 标题：去掉 visual-polish 的文字光泽 */
+h1, h2, h3 {
+  text-shadow: none !important;
+}
+
+/* 7) 徽章/状态标签：去掉内高光 */
+.badge, .status-badge, [class*="rounded-full"] {
+  box-shadow: none !important;
+}
+
+/* 8) admin 手写样式：中性灰、降饱和绿 */
+.stat-card, .card {
+  background: var(--rf-surface) !important;
+  border: 1px solid var(--rf-border) !important;
+  box-shadow: none !important;
+}
+.stat-value.green,
+.text-green-400, [style*="color:#00d97e"] {
+  color: var(--rf-accent) !important;
+}
+
+/* 尊重减少动态效果偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary, .btn-outline, .btn-secondary { transition: none !important; }
+}

@@ -194,3 +194,23 @@ test('主流程页面接入协议入口：首页导航、注册声明、兑换�
   assert.match(submit, /href="\/legal\.html"/);
   assert.match(submit, /请先阅读并同意《用户协议》与《隐私政策》/);
 });
+
+test('克制中性风皮肤 refined.css 引入全部七个页面', () => {
+  for (const file of ['index.html', 'submit.html', 'result.html', 'login.html', 'account.html', 'admin.html', 'legal.html']) {
+    assert.match(read(file), /href="\/refined\.css"/, `${file} 未引入 refined.css`);
+  }
+});
+
+test('refined.css 覆盖渐变/毛玻璃/荧光并保留回滚注释', () => {
+  const css = fs.readFileSync(path.join(FRONTEND, 'refined.css'), 'utf8');
+  assert.match(css, /回滚/);
+  // 背景改中性实色、去径向渐变
+  assert.match(css, /background-image:\s*none\s*!important/);
+  // 去毛玻璃
+  assert.match(css, /backdrop-filter:\s*none\s*!important/);
+  // 主按钮去渐变发光
+  assert.match(css, /\.btn-primary[\s\S]*background-image:\s*none\s*!important/);
+  assert.match(css, /\.btn-primary:hover[\s\S]*transform:\s*none\s*!important/);
+  // 低饱和绿强调色
+  assert.match(css, /--rf-accent:\s*#3fb56b/);
+});

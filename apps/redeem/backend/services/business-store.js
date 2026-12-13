@@ -82,6 +82,10 @@ function seedDefaults() {
     ['payment_info', ''],
     ['contact_text', ''],
     ['contact_link', ''],
+    // 邀请折扣（对标 sub2api-relay 的 site.inviteEnabled / inviteDiscountPercent）：
+    // 被邀请人下单时填邀请码直接打折，与「给邀请人返佣」是两条独立的增长机制。
+    ['invite_enabled', '0'],
+    ['invite_discount_percent', '0'],
   ];
   const ins = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
   for (const [k, v] of defaults) ins.run(k, v);
@@ -162,7 +166,10 @@ function deletePlan(code) {
 // ============================================
 // 站点配置
 // ============================================
-const PUBLIC_KEYS = ['site_title', 'help_content', 'payment_info', 'contact_text', 'contact_link'];
+const PUBLIC_KEYS = [
+  'site_title', 'help_content', 'payment_info', 'contact_text', 'contact_link',
+  'invite_enabled', 'invite_discount_percent',
+];
 
 function getSiteConfig({ publicOnly = false } = {}) {
   const rows = db.prepare('SELECT key, value FROM site_settings').all();
@@ -191,6 +198,66 @@ function setSiteConfig(values) {
 }
 
 // ============================================
+// 邀请折扣下单预览（对标 sub2api-relay 的 buildOrderPreview）
+// ============================================
+// 站点可开启「被邀请人下单立减 X%」。resolveInvite(code) 由调用方注入（查用户邀请码），
+// 返回 inviterUserId 或 null，避免本模块耦合并行会话的 commerce-db。
+// 业务规则：邀请码必须存在；禁止用自己的邀请码；未开启邀请折扣时忽略邀请码。
+function previewOrder({ planCode, inviteCode, userId, resolveInvite }) {
+  const plan = getPlan(String(planCode || '').trim().toLowerCase());
+  if (!plan) throw new Error('套餐不存在');
+  if (!plan.enabled) throw new Error('套餐已下架');
+
+  const originalPrice = Number(plan.price) || 0;
+  const cfg = getSiteConfig();
+  const enabled = cfg.invite_enabled === '1' || cfg.invite_enabled === 'true';
+  const percent = Math.max(0, Math.min(100, Number(cfg.invite_discount_percent) || 0));
+
+  let inviterUserId = null;
+  let inviteRejected = null;
+  let discount = 0;
+
+  if (inviteCode && String(inviteCode).trim()) {
+    if (!enabled || percent <= 0) {
+      inviteRejected = 'disabled';
+    } else {
+      const found = typeof resolveInvite === 'function'
+        ? resolveInvite(String(inviteCode).trim().toUpperCase())
+        : null;
+      if (!found || !found.inviterUserId) {
+        inviteRejected = 'invalid';
+      } else if (userId && Number(found.inviterUserId) === Number(userId)) {
+        inviteRejected = 'self';
+      } else {
+        inviterUserId = Number(found.inviterUserId);
+        // 金额到分：折扣 = 原价 * 百分比，四舍五入到 2 位小数
+        discount = Math.round(originalPrice * percent) / 100;
+      }
+    }
+  }
+
+  const finalPrice = Math.max(0, Math.round((originalPrice - discount) * 100) / 100);
+  return {
+    plan: {
+      code: plan.code, name: plan.name, description: plan.description,
+      durationDays: plan.duration_days, quota: plan.quota,
+    },
+    pricing: {
+      originalPrice,
+      discountPercent: inviterUserId ? percent : 0,
+      discountAmount: inviterUserId ? discount : 0,
+      finalPrice,
+      currency: 'CNY',
+    },
+    invite: {
+      applied: Boolean(inviterUserId),
+      inviterUserId,
+      rejected: inviteRejected,
+    },
+  };
+}
+
+// ============================================
 // 充值续费
 // ============================================
 function createRecharge({ orderId, userId, credentialId, mode, addedQuota, addedDays }) {
@@ -216,6 +283,7 @@ module.exports = {
   db, initDatabase,
   listPlans, getPlan, createPlan, updatePlan, deletePlan,
   getSiteConfig, setSiteConfig,
+  previewOrder,
   createRecharge, updateRecharge, listRecharges,
   close, _dbPath: dbPath,
 };

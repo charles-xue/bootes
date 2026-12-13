@@ -375,8 +375,12 @@
       <div class="card" style="margin-top: 16px;">
         <div class="card-title">首页展示配置（站点标题/帮助文案 + 公开套餐目录）</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <input id="siteTitle" placeholder="站点标题" style="width:220px">
-          <input id="siteHelp" placeholder="帮助文案" style="flex:1;min-width:220px">
+          <input id="siteTitle" placeholder="站点标题" style="width:200px">
+          <input id="siteHelp" placeholder="帮助文案" style="flex:1;min-width:200px">
+          <label style="display:flex;align-items:center;gap:4px;font-size:13px">
+            <input id="inviteEnabled" type="checkbox"> 邀请折扣
+          </label>
+          <input id="inviteDiscountPercent" type="number" placeholder="折扣%" style="width:80px">
           <button onclick="saveSiteConfig()">保存配置</button>
         </div>
         <table>
@@ -507,6 +511,8 @@
 
         document.getElementById('siteTitle').value = site.site_title || '';
         document.getElementById('siteHelp').value = site.help_content || '';
+        document.getElementById('inviteEnabled').checked = site.invite_enabled === '1';
+        document.getElementById('inviteDiscountPercent').value = site.invite_discount_percent || '0';
         document.getElementById('catalogPlanTable').innerHTML = catalogPlans.length
           ? catalogPlans.map(p => `<tr>
               <td>${p.code}</td><td>${p.name}</td>
@@ -677,7 +683,9 @@
     async function saveSiteConfig() {
       const body = {
         site_title: document.getElementById('siteTitle').value.trim(),
-        help_content: document.getElementById('siteHelp').value.trim()
+        help_content: document.getElementById('siteHelp').value.trim(),
+        invite_enabled: document.getElementById('inviteEnabled').checked ? '1' : '0',
+        invite_discount_percent: document.getElementById('inviteDiscountPercent').value || '0'
       };
       try {
         const res = await fetch('/api/business/admin/site', {

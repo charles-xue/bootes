@@ -7,7 +7,7 @@ const express = require('express');
 const oneapi = require('../services/oneapi-client');
 const credentials = require('../services/credential-store');
 
-module.exports = function createBusinessRouter({ db, business, requireAuth, requireAdmin }) {
+module.exports = function createBusinessRouter({ db, business, requireAuth, requireAdmin, resolveInvite }) {
   const router = express.Router();
 
   // ---------- 公开：套餐目录 + 站点配置 ----------
@@ -24,6 +24,27 @@ module.exports = function createBusinessRouter({ db, business, requireAuth, requ
       res.json({ success: true, data: business.getSiteConfig({ publicOnly: true }) });
     } catch (error) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // 下单预览（对标 sub2api-relay /api/orders/preview）：填邀请码实时看折后价。
+  // 公开接口（下单前)；带 userId 时校验「不能用自己邀请码」。
+  router.post('/order/preview', (req, res) => {
+    try {
+      const { planCode, inviteCode } = req.body || {};
+      // 登录用户传自己的 id 用于自邀请校验；未登录不做该校验（下单时会再验）
+      let userId = null;
+      const auth = req.headers.authorization;
+      if (auth?.startsWith('Bearer ')) {
+        const session = db.getSession(auth.slice(7));
+        if (session) userId = session.user_id;
+      }
+      const result = business.previewOrder({
+        planCode, inviteCode, userId, resolveInvite,
+      });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
     }
   });
 

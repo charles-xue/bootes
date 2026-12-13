@@ -21,6 +21,7 @@ const createBusinessRouter = require('./routes/business');
 const createInventoryRouter = require('./routes/inventory');
 const createSubkeyRouter = require('./routes/subkeys');
 const createUsageDetailRouter = require('./routes/usage-detail');
+const createWorkspaceRouter = require('./routes/workspaces');
 const business = require('./services/business-store');
 const subkeys = require('./services/subkey-store');
 const credentials = require('./services/credential-store');
@@ -101,11 +102,20 @@ app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requ
 // 支付宝支付：异步通知免登录（内部按验签鉴权），其余接口需登录
 app.use('/api/payment', createPaymentRouter({ requireAuth, requireAdmin }));
 // 运营展示 + 充值续费（套餐目录/站点配置/已有令牌续费）
-app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requireAdmin }));
+// 邀请码解析器：下单预览时反查邀请人 user_id。commerce 未初始化邀请表时安全降级。
+const cdbForInvite = require('./services/commerce-db');
+const resolveInvite = (code) => {
+  try {
+    return cdbForInvite.db.prepare('SELECT user_id AS inviterUserId FROM user_profiles WHERE invite_code = ?')
+      .get(String(code || '').toUpperCase()) || null;
+  } catch (_) { return null; }
+};
+app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requireAdmin, resolveInvite }));
 // 卡密库存：筛选/分页/汇总/CSV 导出
 app.use('/api/inventory', createInventoryRouter({ db, requireAuth, requireAdmin }));
 app.use('/api/subkeys', createSubkeyRouter({ db, requireAuth, oneapi, credentials, subkeys }));
 app.use('/api/usage-detail', createUsageDetailRouter({ requireAuth, usageSync }));
+app.use('/api/workspaces', createWorkspaceRouter({ requireAuth, requireAdmin }));
 wireAutoIssue(db);
 
 // Serve frontend pages

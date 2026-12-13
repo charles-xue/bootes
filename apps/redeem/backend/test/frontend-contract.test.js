@@ -125,3 +125,18 @@ test('server.js 挂载用量明细路由', () => {
   const server = fs.readFileSync(SERVER, 'utf8');
   assert.match(server, /app\.use\('\/api\/usage-detail'/);
 });
+
+test('首页提供邀请折扣下单预览入口', () => {
+  const html = read('index.html');
+  assert.match(html, /function previewWithInvite/);
+  assert.match(html, /fetch\('\/api\/business\/order\/preview'/);
+  assert.match(html, /inviteDiscountBox/);
+  assert.match(html, /function renderCatalog/);
+});
+
+test('后台可配置邀请折扣', () => {
+  const html = read('admin.html');
+  assert.match(html, /inviteEnabled/);
+  assert.match(html, /inviteDiscountPercent/);
+  assert.match(html, /invite_enabled:/);
+});

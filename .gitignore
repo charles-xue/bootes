@@ -21,3 +21,4 @@ one-api/bin/
 .idea/
 .DS_Store
 ._*
+.git.bak-nested/

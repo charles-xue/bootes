@@ -20,6 +20,7 @@ const { wireAutoIssue } = require('./services/auto-issue');
 const createBusinessRouter = require('./routes/business');
 const createInventoryRouter = require('./routes/inventory');
 const createSubkeyRouter = require('./routes/subkeys');
+const createUsageDetailRouter = require('./routes/usage-detail');
 const business = require('./services/business-store');
 const subkeys = require('./services/subkey-store');
 const credentials = require('./services/credential-store');
@@ -86,6 +87,8 @@ app.use(express.static(path.join(__dirname, '../frontend')));
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/redeem', redeemRoutes);
+// 渠道负载均衡选路（自包含 router，管理员鉴权）——放在 /api/admin 之前避免通配冲突
+app.use('/api/admin/channel-selector', requireAuth, requireAdmin, require('./routes/channel-selector'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
 // 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）
@@ -102,6 +105,7 @@ app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requi
 // 卡密库存：筛选/分页/汇总/CSV 导出
 app.use('/api/inventory', createInventoryRouter({ db, requireAuth, requireAdmin }));
 app.use('/api/subkeys', createSubkeyRouter({ db, requireAuth, oneapi, credentials, subkeys }));
+app.use('/api/usage-detail', createUsageDetailRouter({ requireAuth, usageSync }));
 wireAutoIssue(db);
 
 // Serve frontend pages

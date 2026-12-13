@@ -93,6 +93,44 @@ node server.js
 
 > 注意：默认套餐是「余额充值券」，需要用管理员接口 `/api/commerce-admin/wallet/adjust` 先给用户充余额才能兑换。真实支付通道（支付宝/微信/Stripe）尚未接入，当前为余额内核闭环。
 
+## 支付宝当面付（真实支付通道）
+
+用 Node 内置 `crypto` 实现 RSA2(SHA256withRSA) 签名/验签，**不依赖官方 SDK**。默认 mock 模式无需密钥即可跑通全流程；真实收款需企业资质并在支付宝开放平台创建应用、配置密钥。
+
+### 配置
+
+| 变量 | 说明 |
+|------|------|
+| `ALIPAY_APP_ID` / `ALIPAY_PRIVATE_KEY` / `ALIPAY_PUBLIC_KEY` | 应用 ID、应用私钥、支付宝公钥（三者齐全才启用真实调用） |
+| `ALIPAY_SANDBOX` | `true` 用沙箱网关 `openapi-sandbox.dl.alipaydev.com`，默认生产网关 |
+| `ALIPAY_NOTIFY_URL` | 异步通知地址，公网需可达，如 `https://your-domain.com/api/payment/notify` |
+| `ALIPAY_MOCK` | `true` 时无需密钥即可模拟支付（仅本地演示，绝不可生产开启） |
+| `PAYMENT_DB_PATH` | 支付单账本路径，默认 `apps/data/payment.db` |
+
+### 流程
+
+1. 用户在 `/api/payment/create` 提交金额（分）→ 服务端定价创建支付单 → 调 `alipay.trade.precreate` 生成二维码。
+2. 用户扫码支付，支付宝向 `ALIPAY_NOTIFY_URL` 推送异步通知。
+3. `/api/payment/notify` 依次校验：**RSA2 验签 → out_trade_no 必须是服务端创建的单 → total_amount 与订单金额分毫不差 → 状态合法**，全部通过才入账。
+4. 入账用 `credit({ refId: out_trade_no })`，重复通知天然幂等；失败返回 `fail` 让支付宝重投，不会漏账。
+5. 用户也可调 `/api/payment/sync/:outTradeNo` 主动查单对账（`alipay.trade.query`），防通知丢失。
+
+**安全不变量**：金额永远以服务端订单为准，回调携带的金额只用于校验、绝不用于入账；未验签或金额不符的通知一律拒绝。这是防止「1 分钱买 100 元额度」的关键。
+
+管理员可退款：`POST /api/payment/admin/refund/:outTradeNo`（调支付宝退款接口 + 扣回钱包余额，用独立 refId 记账）。
+
+### 接口
+
+| 接口 | 说明 |
+|------|------|
+| `GET /api/payment/status` | 支付能力状态（是否配置真实密钥 / mock / 沙箱） |
+| `POST /api/payment/create` | 创建扫码支付单（登录） |
+| `GET /api/payment/orders` | 我的支付单（登录） |
+| `POST /api/payment/notify` | 支付宝异步通知（免登录，靠验签鉴权） |
+| `POST /api/payment/sync/:outTradeNo` | 主动查单对账（登录） |
+| `GET /api/payment/admin/refunds` | 退款台账（管理员） |
+| `POST /api/payment/admin/refund/:outTradeNo` | 退款（管理员） |
+
 ## 充值通道
 
 目前支持以下充值通道（需配置对应的 API）：

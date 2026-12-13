@@ -101,7 +101,25 @@
       <div id="credList" class="space-y-3 mb-8"></div>
 
       <h2 class="text-xl font-semibold mb-3">兑换记录</h2>
-      <div id="orderList" class="space-y-3"></div>
+      <div id="orderList" class="space-y-3 mb-8"></div>
+
+      <h2 class="text-xl font-semibold mb-3">用量明细</h2>
+      <div class="glass rounded-xl p-5">
+        <div class="flex flex-wrap gap-2 items-center mb-3">
+          <select id="usageModelFilter" class="bg-slate-800 rounded-lg px-3 py-2 text-sm" onchange="loadUsageDetail(1)">
+            <option value="all">全部模型</option>
+          </select>
+          <select id="usageStatusFilter" class="bg-slate-800 rounded-lg px-3 py-2 text-sm" onchange="loadUsageDetail(1)">
+            <option value="all">全部状态</option>
+            <option value="200">成功 (200)</option>
+            <option value="429">限流 (429)</option>
+            <option value="500">错误 (500)</option>
+          </select>
+        </div>
+        <div id="usageSummary" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div>
+        <div id="usageDetailList" class="space-y-1"></div>
+        <div id="usagePaging" class="flex gap-2 items-center mt-3 text-sm text-gray-400"></div>
+      </div>
     </div>
   </div>
 
@@ -129,6 +147,7 @@
 
         // 商务概览 / 套餐 / 流水 / 邀请
         loadCommerce(data.orders);
+        loadUsageDetail(1);
 
         const credList = document.getElementById('credList');
         credList.innerHTML = '';
@@ -431,6 +450,60 @@
           : ('续费失败：' + data.error));
         if (data.success) load();
       } catch (e) { alert('请求失败：' + e.message); }
+    }
+
+    // ===== 用量明细 =====
+    let usagePage = 1;
+    async function loadUsageDetail(page) {
+      usagePage = page || 1;
+      const model = document.getElementById('usageModelFilter').value;
+      const status = document.getElementById('usageStatusFilter').value;
+      const listEl = document.getElementById('usageDetailList');
+      const pagingEl = document.getElementById('usagePaging');
+      const summaryEl = document.getElementById('usageSummary');
+      try {
+        const [detailRes, summaryRes] = await Promise.all([
+          fetch(`/api/usage-detail/detail?page=${usagePage}&pageSize=15&model=${encodeURIComponent(model)}&status=${encodeURIComponent(status)}`, { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/usage-detail/summary', { headers: { Authorization: 'Bearer ' + token } })
+        ]);
+        const detail = (await detailRes.json()).data;
+        const summary = (await summaryRes.json()).data || [];
+
+        // 模型下拉（只在首次填充）
+        const modelSel = document.getElementById('usageModelFilter');
+        if (modelSel.options.length <= 1) {
+          detail.models.forEach(m => {
+            const o = document.createElement('option'); o.value = m; o.textContent = m; modelSel.appendChild(o);
+          });
+        }
+
+        const totalTokens = summary.reduce((s, x) => s + (x.prompt_tokens || 0) + (x.completion_tokens || 0), 0);
+        const totalCost = summary.reduce((s, x) => s + (x.cost_cents || 0), 0);
+        summaryEl.innerHTML = `
+          <div class="rounded-lg bg-slate-800/60 p-3"><div class="text-xs text-gray-400">总请求</div><div class="text-xl font-bold mt-1">${summary.reduce((s, x) => s + x.requests, 0)}</div></div>
+          <div class="rounded-lg bg-slate-800/60 p-3"><div class="text-xs text-gray-400">总 Token</div><div class="text-xl font-bold mt-1">${totalTokens.toLocaleString()}</div></div>
+          <div class="rounded-lg bg-slate-800/60 p-3"><div class="text-xs text-gray-400">总成本</div><div class="text-xl font-bold mt-1">¥${(totalCost / 100).toFixed(2)}</div></div>
+          <div class="rounded-lg bg-slate-800/60 p-3"><div class="text-xs text-gray-400">模型数</div><div class="text-xl font-bold mt-1">${summary.length}</div></div>`;
+
+        if (!detail.items.length) {
+          listEl.innerHTML = '<div class="text-sm text-gray-500">暂无用量记录（用量由系统自动回拉）</div>';
+        } else {
+          listEl.innerHTML = detail.items.map(i => `
+            <div class="flex items-center justify-between gap-2 text-xs bg-slate-800/40 rounded px-3 py-2">
+              <span class="text-gray-300 font-mono truncate">${esc(i.model || '-')}</span>
+              <span class="text-gray-500">${esc((i.created_at || '').slice(0, 16))}</span>
+              <span class="${i.status_code === 200 ? 'text-green-400' : 'text-red-400'}">${i.status_code || '-'}</span>
+              <span class="text-gray-400">${((i.prompt_tokens || 0) + (i.completion_tokens || 0)).toLocaleString()} tok</span>
+              <span class="text-yellow-400">¥${((i.cost_cents || 0) / 100).toFixed(3)}</span>
+            </div>`).join('');
+        }
+        const m = detail.meta;
+        pagingEl.innerHTML = `第 ${m.page} / ${m.totalPages} 页 · 共 ${m.total} 条 ` +
+          `<button class="text-sky-400 hover:underline disabled:text-gray-600" ${m.page <= 1 ? 'disabled' : ''} onclick="loadUsageDetail(${m.page - 1})">上一页</button> ` +
+          `<button class="text-sky-400 hover:underline disabled:text-gray-600" ${m.page >= m.totalPages ? 'disabled' : ''} onclick="loadUsageDetail(${m.page + 1})">下一页</button>`;
+      } catch (e) {
+        listEl.innerHTML = `<div class="text-red-400 text-sm">加载失败：${esc(e.message)}</div>`;
+      }
     }
 
     // ===== 子 Key 分发 =====

@@ -55,6 +55,14 @@ services:
       - USAGE_SYNC_MINUTES=${USAGE_SYNC_MINUTES:-10}
       - COST_PER_QUOTA_CENTS=${COST_PER_QUOTA_CENTS:-0.002}
       - REFERRAL_REWARD_CENTS=${REFERRAL_REWARD_CENTS:-100}
+      - ALIPAY_APP_ID=${ALIPAY_APP_ID:-}
+      - ALIPAY_PRIVATE_KEY=${ALIPAY_PRIVATE_KEY:-}
+      - ALIPAY_PUBLIC_KEY=${ALIPAY_PUBLIC_KEY:-}
+      - ALIPAY_SANDBOX=${ALIPAY_SANDBOX:-false}
+      - ALIPAY_NOTIFY_URL=${ALIPAY_NOTIFY_URL:-}
+      - ALIPAY_RETURN_URL=${ALIPAY_RETURN_URL:-}
+      - ALIPAY_MOCK=${ALIPAY_MOCK:-false}
+      - PAYMENT_DB_PATH=/app/data/payment.db
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

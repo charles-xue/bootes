@@ -351,6 +351,13 @@
         </div>
       </div>
       <div class="card" style="margin-top: 16px;">
+        <div class="card-title">支付宝支付单（最近 100 笔）</div>
+        <table>
+          <thead><tr><th>订单号</th><th>用户</th><th>金额</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+          <tbody id="paymentTable"><tr><td colspan="6" class="loading">加载中...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card" style="margin-top: 16px;">
         <div class="card-title">卡密库存（按状态/商品筛选 · CSV 导出）</div>
         <div id="inventorySummary" class="text-sm text-gray-400 mb-3">加载中...</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
@@ -539,9 +546,36 @@
               <td>${c.status}</td>
             </tr>`).join('')
           : '<tr><td colspan="5" class="loading">暂无优惠券</td></tr>';
+
+        // 支付宝支付单（并行会话的 site/catalog 逻辑已保留在上面）
+        const payRes = await fetch('/api/payment/orders?limit=100', { headers: authHeaders() });
+        const payments = (await payRes.json()).data || [];
+        document.getElementById('paymentTable').innerHTML = payments.length
+          ? payments.map(p => `<tr>
+              <td class="font-mono" style="font-size:11px">${p.out_trade_no}</td>
+              <td>${p.user_id}</td>
+              <td>${adminYuan(p.amount_cents)}</td>
+              <td>${p.status}</td>
+              <td>${p.created_at}</td>
+              <td>${p.status === 'paid' ? `<button onclick="refundPayment('${p.out_trade_no}', ${p.amount_cents})">退款</button>` : '-'}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="6" class="loading">暂无支付单</td></tr>';
       } catch (e) {
         console.error('商务运营加载失败', e);
       }
+    }
+
+    async function refundPayment(outTradeNo, amountCents) {
+      const reason = prompt('退款原因：') || '用户申请退款';
+      if (!confirm(`确认退款 ${adminYuan(amountCents)}？将从用户余额扣回。`)) return;
+      try {
+        const res = await fetch('/api/payment/admin/refund/' + encodeURIComponent(outTradeNo), {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify({ reason })
+        });
+        const data = await res.json();
+        alert(data.success ? '退款成功' : ('退款失败：' + data.error));
+        if (data.success) loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
     }
 
     // ===== 卡密库存 =====

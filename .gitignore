@@ -1,0 +1,23 @@
+# 环境与密钥（never commit）
+.env
+.env.*
+!.env.example
+
+# 运行时数据 / 数据库
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node
+node_modules/
+dist/
+
+# Go
+one-api/bin/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+._*

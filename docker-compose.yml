@@ -1,0 +1,109 @@
+version: '3.8'
+
+services:
+  # ============================================
+  # 发卡系统 - 基于独角数卡（开源版）
+  # ============================================
+  shop:
+    image: assimon/dujiaoka:2.0.4
+    container_name: ai-shop
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=dujiaoka
+      - DB_USERNAME=root
+      - DB_PASSWORD=${DB_PASSWORD:-dujiaoka2024}
+      - DB_PREFIX=du_
+    volumes:
+      - ./shop/uploads:/var/www/html/public/uploads
+    depends_on:
+      - db
+    networks:
+      - ai-network
+
+  # ============================================
+  # 兑换系统 - 我们开发的
+  # ============================================
+  redeem:
+    build:
+      context: ./redeem-system
+      dockerfile: Dockerfile
+    container_name: ai-redeem
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DB_TYPE=sqlite
+      - DB_PATH=/app/data/redeem.db
+      - SESSION_SECRET=${SESSION_SECRET:-change-this-secret-key}
+    volumes:
+      - ./redeem-data:/app/data
+    networks:
+      - ai-network
+
+  # ============================================
+  # One API - LLM 中转站
+  # ============================================
+  one-api:
+    image: justsong/one-api:latest
+    container_name: ai-one-api
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./one-api-data:/data
+    networks:
+      - ai-network
+
+  # ============================================
+  # 数据库 - MySQL
+  # ============================================
+  db:
+    image: mysql:8.0
+    container_name: ai-db
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:-dujiaoka2024}
+      - MYSQL_DATABASE=dujiaoka
+    volumes:
+      - ./mysql-data:/var/lib/mysql
+    networks:
+      - ai-network
+
+  # ============================================
+  # Nginx - 反向代理
+  # ============================================
+  nginx:
+    image: nginx:alpine
+    container_name: ai-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - shop
+      - redeem
+      - one-api
+    networks:
+      - ai-network
+
+networks:
+  ai-network:
+    driver: bridge
+
+volumes:
+  shop-uploads:
+  redeem-data:
+  one-api-data:
+  mysql-data:

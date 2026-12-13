@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>充值结果 - AI 服务充值中心</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      transition: all 0.3s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(34, 197, 94, 0.3);
+    }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.3s;
+    }
+    .btn-outline:hover {
+      border-color: rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.05);
+    }
+  </style>
+</head>
+<body class="text-white">
+  <div class="min-h-screen p-4">
+    <!-- Header -->
+    <div class="max-w-xl mx-auto pt-8 pb-4">
+      <div class="flex items-center justify-between">
+        <a href="/" class="flex items-center gap-2 text-gray-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+          返回首页
+        </a>
+        <h1 class="text-xl font-bold">充值结果</h1>
+        <div class="w-16"></div>
+      </div>
+    </div>
+
+    <!-- Steps -->
+    <div class="max-w-xl mx-auto mb-8">
+      <div class="flex items-center justify-center gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+            <svg class="w-4 h-4 text-black" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+            </svg>
+          </div>
+          <span class="text-sm text-green-400">验证卡密</span>
+        </div>
+        <div class="w-16 h-0.5 bg-green-500"></div>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+            <svg class="w-4 h-4 text-black" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+            </svg>
+          </div>
+          <span class="text-sm text-green-400">提交凭证</span>
+        </div>
+        <div class="w-16 h-0.5 bg-green-500"></div>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+            <span class="text-black font-bold">3</span>
+          </div>
+          <span class="text-sm text-green-400 font-medium">查看结果</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-xl mx-auto">
+      
+      <!-- Processing State -->
+      <div id="processingCard" class="glass rounded-2xl p-8 text-center">
+        <div class="inline-block w-20 h-20 rounded-full bg-yellow-500/20 flex items-center justify-center mb-6">
+          <svg class="w-10 h-10 text-yellow-400 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+        </div>
+        <h2 class="text-2xl font-bold mb-2">正在处理中</h2>
+        <p class="text-gray-400 mb-8">通常只需几分钟，请保持页面打开</p>
+        
+        <div class="bg-black/30 rounded-xl p-4 text-left">
+          <div class="space-y-3">
+            <div class="flex justify-between items-center py-2 border-b border-gray-800">
+              <span class="text-gray-400">订单号</span>
+              <span class="font-mono text-sm" id="orderId">-</span>
+            </div>
+            <div class="flex justify-between items-center py-2">
+              <span class="text-gray-400">套餐</span>
+              <span class="font-medium" id="targetPlan">-</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Success State -->
+      <div id="successCard" class="glass rounded-2xl p-8 text-center" style="display: none;">
+        <div class="inline-block w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mb-6">
+          <svg class="w-10 h-10 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <h2 class="text-2xl font-bold text-green-400 mb-2">充值成功</h2>
+        <p class="text-gray-400 mb-8">请前往 ChatGPT 确认套餐已生效</p>
+        
+        <div class="bg-black/30 rounded-xl p-4 text-left mb-8">
+          <div class="space-y-3">
+            <div class="flex justify-between items-center py-2 border-b border-gray-800">
+              <span class="text-gray-400">订单号</span>
+              <span class="font-mono text-sm" id="successOrderId">-</span>
+            </div>
+            <div class="flex justify-between items-center py-2 border-b border-gray-800">
+              <span class="text-gray-400">充值套餐</span>
+              <span class="font-medium text-green-400" id="successPlan">-</span>
+            </div>
+            <div class="flex justify-between items-center py-2">
+              <span class="text-gray-400">完成时间</span>
+              <span class="font-medium" id="completedTime">-</span>
+            </div>
+          </div>
+        </div>
+        
+        <a href="/" class="btn-primary py-3 px-8 rounded-xl font-bold text-black inline-block">
+          返回首页
+        </a>
+      </div>
+
+      <!-- Failed State -->
+      <div id="failedCard" class="glass rounded-2xl p-8 text-center" style="display: none;">
+        <div class="inline-block w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-6">
+          <svg class="w-10 h-10 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <h2 class="text-2xl font-bold text-red-400 mb-2">充值失败</h2>
+        <p class="text-gray-400 mb-8" id="failedReason">请稍后重试或联系客服</p>
+        
+        <div class="bg-black/30 rounded-xl p-4 text-left mb-8">
+          <div class="space-y-3">
+            <div class="flex justify-between items-center py-2 border-b border-gray-800">
+              <span class="text-gray-400">订单号</span>
+              <span class="font-mono text-sm" id="failedOrderId">-</span>
+            </div>
+            <div class="flex justify-between items-center py-2">
+              <span class="text-gray-400">失败原因</span>
+              <span class="font-medium text-red-400" id="errorMessage">-</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="flex gap-4 justify-center">
+          <a href="/" class="btn-primary py-3 px-8 rounded-xl font-bold text-black">
+            返回首页
+          </a>
+          <button onclick="checkStatus()" class="btn-outline py-3 px-8 rounded-xl">
+            🔄 刷新状态
+          </button>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="mt-8 glass rounded-xl p-6">
+        <h3 class="font-semibold mb-4">注意事项</h3>
+        <ul class="space-y-2 text-sm text-gray-400">
+          <li class="flex items-start gap-2">
+            <span class="text-green-400">✓</span>
+            充值成功后，请前往 ChatGPT 确认套餐已生效
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-green-400">✓</span>
+            如有问题，请通过订单号联系客服
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-green-400">✓</span>
+            处理期间请勿重复提交
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let orderId = null;
+    let checkInterval = null;
+    
+    window.onload = function() {
+      orderId = sessionStorage.getItem('orderId');
+      if (!orderId) {
+        window.location.href = '/';
+        return;
+      }
+      
+      document.getElementById('orderId').textContent = orderId;
+      
+      // Start polling for status
+      checkStatus();
+      checkInterval = setInterval(checkStatus, 5000);
+    };
+    
+    window.onbeforeunload = function() {
+      if (checkInterval) {
+        clearInterval(checkInterval);
+      }
+    };
+    
+    async function checkStatus() {
+      try {
+        const response = await fetch(`/api/redeem/status/${orderId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+          updateUI(data.data);
+        }
+      } catch (error) {
+        console.error('Failed to check status:', error);
+      }
+    }
+    
+    function updateUI(order) {
+      const processingCard = document.getElementById('processingCard');
+      const successCard = document.getElementById('successCard');
+      const failedCard = document.getElementById('failedCard');
+      
+      document.getElementById('targetPlan').textContent = order.targetPlan || '-';
+      
+      if (order.status === 'pending' || order.status === 'processing') {
+        processingCard.style.display = 'block';
+        successCard.style.display = 'none';
+        failedCard.style.display = 'none';
+      } else if (order.status === 'completed') {
+        processingCard.style.display = 'none';
+        successCard.style.display = 'block';
+        failedCard.style.display = 'none';
+        
+        document.getElementById('successOrderId').textContent = order.orderId;
+        document.getElementById('successPlan').textContent = order.targetPlan;
+        document.getElementById('completedTime').textContent = order.completedAt 
+          ? new Date(order.completedAt).toLocaleString('zh-CN') 
+          : '-';
+        
+        if (checkInterval) clearInterval(checkInterval);
+      } else if (order.status === 'failed') {
+        processingCard.style.display = 'none';
+        successCard.style.display = 'none';
+        failedCard.style.display = 'block';
+        
+        document.getElementById('failedOrderId').textContent = order.orderId;
+        document.getElementById('errorMessage').textContent = order.errorMessage || '未知错误';
+        
+        if (checkInterval) clearInterval(checkInterval);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理后台 - 兑换系统</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #fff;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 40px;
+    }
+    .header h1 {
+      font-size: 28px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+    .stat-card {
+      background: #1a1a1a;
+      border-radius: 12px;
+      padding: 24px;
+      border: 1px solid #333;
+    }
+    .stat-label {
+      color: #888;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: 32px;
+      font-weight: 600;
+    }
+    .stat-value.green { color: #00d97e; }
+    .stat-value.red { color: #ff4757; }
+    .card {
+      background: #1a1a1a;
+      border-radius: 12px;
+      padding: 24px;
+      border: 1px solid #333;
+      margin-bottom: 24px;
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #888;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px;
+      background: #0a0a0a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+    }
+    .btn {
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #00d97e;
+      color: #000;
+    }
+    .btn-primary:hover {
+      background: #00c96b;
+    }
+    .btn-secondary {
+      background: #333;
+      color: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #333;
+    }
+    th {
+      color: #888;
+      font-weight: 500;
+      font-size: 14px;
+    }
+    .status {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+    .status.pending { background: #332600; color: #ffcc00; }
+    .status.processing { background: #002633; color: #00d97e; }
+    .status.completed { background: #003300; color: #00d97e; }
+    .status.failed { background: #330000; color: #ff4757; }
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #888;
+    }
+    .tab-buttons {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      background: transparent;
+      border: 1px solid #333;
+      color: #888;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #00d97e;
+      border-color: #00d97e;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>管理后台</h1>
+      <button class="btn btn-secondary" onclick="refreshData()">🔄 刷新</button>
+    </div>
+    
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">总订单</div>
+        <div class="stat-value" id="totalOrders">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">成功</div>
+        <div class="stat-value green" id="successOrders">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">失败</div>
+        <div class="stat-value red" id="failedOrders">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">总收入</div>
+        <div class="stat-value" id="totalAmount">-</div>
+      </div>
+    </div>
+    
+    <div class="tab-buttons">
+      <button class="tab-btn active" onclick="showTab('orders')">订单管理</button>
+      <button class="tab-btn" onclick="showTab('codes')">生成卡密</button>
+      <button class="tab-btn" onclick="showTab('channels')">充值通道</button>
+    </div>
+    
+    <!-- Orders Tab -->
+    <div id="tab-orders">
+      <div class="card">
+        <div class="card-title">最近订单</div>
+        <table>
+          <thead>
+            <tr>
+              <th>订单号</th>
+              <th>商品</th>
+              <th>账号</th>
+              <th>状态</th>
+              <th>时间</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTable">
+            <tr><td colspan="5" class="loading">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- Generate Codes Tab -->
+    <div id="tab-codes" style="display: none;">
+      <div class="card">
+        <div class="card-title">生成卡密</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>生成数量</label>
+            <input type="number" id="codeCount" value="10" min="1" max="100">
+          </div>
+          <div class="form-group">
+            <label>商品类型</label>
+            <select id="codeType">
+              <option value="chatgpt_plus">ChatGPT Plus</option>
+              <option value="chatgpt_pro">ChatGPT Pro</option>
+              <option value="claude_pro">Claude Pro</option>
+              <option value="gemini_advanced">Gemini Advanced</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>商品名称</label>
+            <input type="text" id="codeProduct" value="ChatGPT Plus">
+          </div>
+          <div class="form-group">
+            <label>价格</label>
+            <input type="number" id="codePrice" value="120">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="generateCodes()">生成卡密</button>
+        <div id="generatedCodes" style="margin-top: 16px; display: none;">
+          <textarea id="codesOutput" style="width: 100%; height: 200px; background: #0a0a0a; border: 1px solid #333; color: #fff; padding: 12px; border-radius: 8px; font-family: monospace;" readonly></textarea>
+          <button class="btn btn-secondary" style="margin-top: 8px;" onclick="copyCodes()">复制全部</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Channels Tab -->
+    <div id="tab-channels" style="display: none;">
+      <div class="card">
+        <div class="card-title">充值通道</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>通道名称</label>
+            <input type="text" id="channelName" placeholder="如：chatgpt_ph">
+          </div>
+          <div class="form-group">
+            <label>通道类型</label>
+            <select id="channelType">
+              <option value="chatgpt">ChatGPT</option>
+              <option value="claude">Claude</option>
+              <option value="gemini">Gemini</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>配置 (JSON)</label>
+            <input type="text" id="channelConfig" placeholder='{"api_key": "xxx"}'>
+          </div>
+          <div class="form-group" style="display: flex; align-items: flex-end;">
+            <button class="btn btn-primary" onclick="addChannel()" style="width: 100%;">添加通道</button>
+          </div>
+        </div>
+        <div id="channelsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 认证辅助
+    function authHeaders(extra = {}) {
+      const token = localStorage.getItem('token');
+      return {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...extra
+      };
+    }
+
+    function handleAuthError(data) {
+      if (data.error && (data.error.includes('登录') || data.error.includes('权限'))) {
+        alert(data.error);
+        if (data.error.includes('登录')) {
+          window.location.href = '/login';
+        }
+        return true;
+      }
+      return false;
+    }
+
+    // Load data on page load
+    window.onload = function() {
+      if (!localStorage.getItem('token')) {
+        window.location.href = '/login';
+        return;
+      }
+      loadStats();
+    };
+
+    async function loadStats() {
+      try {
+        const response = await fetch('/api/admin/stats', { headers: authHeaders() });
+        const data = await response.json();
+
+        if (!data.success) {
+          handleAuthError(data);
+          return;
+        }
+
+        document.getElementById('totalOrders').textContent = data.data.stats.total_orders || 0;
+        document.getElementById('successOrders').textContent = data.data.stats.success_orders || 0;
+        document.getElementById('failedOrders').textContent = data.data.stats.failed_orders || 0;
+        document.getElementById('totalAmount').textContent = '¥' + (data.data.stats.total_amount || 0);
+
+        // Render orders
+        const orders = data.data.recentOrders || [];
+        const tbody = document.getElementById('ordersTable');
+        if (orders.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="loading">暂无订单</td></tr>';
+        } else {
+          tbody.innerHTML = orders.map(order => `
+            <tr>
+              <td>${order.order_id.substring(0, 8)}...</td>
+              <td>${order.target_plan || '-'}</td>
+              <td>${order.account_email || '-'}</td>
+              <td><span class="status ${order.status}">${order.status}</span></td>
+              <td>${new Date(order.created_at).toLocaleString('zh-CN')}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (error) {
+        console.error('Failed to load stats:', error);
+      }
+    }
+    
+    function showTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+      
+      document.getElementById('tab-orders').style.display = 'none';
+      document.getElementById('tab-codes').style.display = 'none';
+      document.getElementById('tab-channels').style.display = 'none';
+      
+      document.getElementById('tab-' + tab).style.display = 'block';
+      
+      if (tab === 'orders') loadStats();
+    }
+    
+    function refreshData() {
+      loadStats();
+    }
+    
+    async function generateCodes() {
+      const count = document.getElementById('codeCount').value;
+      const type = document.getElementById('codeType').value;
+      const productName = document.getElementById('codeProduct').value;
+      const price = document.getElementById('codePrice').value;
+      
+      try {
+        const response = await fetch('/api/admin/codes/generate', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ 
+            count: parseInt(count), 
+            type, 
+            productName, 
+            price: parseFloat(price) 
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          document.getElementById('generatedCodes').style.display = 'block';
+          document.getElementById('codesOutput').value = data.data.codes.join('\n');
+        } else {
+          if (!handleAuthError(data)) alert(data.error);
+        }
+      } catch (error) {
+        alert('生成失败');
+      }
+    }
+    
+    function copyCodes() {
+      const textarea = document.getElementById('codesOutput');
+      textarea.select();
+      document.execCommand('copy');
+      alert('已复制');
+    }
+    
+    async function addChannel() {
+      const name = document.getElementById('channelName').value;
+      const type = document.getElementById('channelType').value;
+      const configStr = document.getElementById('channelConfig').value;
+      
+      let config = {};
+      try {
+        config = configStr ? JSON.parse(configStr) : {};
+      } catch (e) {
+        alert('配置必须是有效的 JSON 格式');
+        return;
+      }
+      
+      try {
+        const response = await fetch('/api/admin/channels', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ name, type, config })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          alert('通道添加成功');
+          document.getElementById('channelName').value = '';
+          document.getElementById('channelConfig').value = '';
+        } else {
+          if (!handleAuthError(data)) alert(data.error);
+        }
+      } catch (error) {
+        alert('添加失败');
+      }
+    }
+  </script>
+</body>
+</html>

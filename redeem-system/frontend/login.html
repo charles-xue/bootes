@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 / 注册 - AI 服务充值中心</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .input-field {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.3s;
+    }
+    .input-field:focus {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.1);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      transition: all 0.3s;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(34, 197, 94, 0.3);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .tab-active {
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      color: #000;
+    }
+  </style>
+</head>
+<body class="text-white">
+  <div class="min-h-screen flex flex-col items-center justify-center p-4">
+    <!-- Logo -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-green-400 to-green-600 mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <h1 class="text-3xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">
+        AI 服务充值中心
+      </h1>
+      <p class="text-gray-400 mt-1">登录以使用兑换服务</p>
+    </div>
+
+    <div class="w-full max-w-md">
+      <div class="glass rounded-2xl p-8">
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-black/30 rounded-xl mb-8">
+          <button id="tabLogin" onclick="switchTab('login')" class="tab-active py-2.5 rounded-lg font-medium transition">
+            登录
+          </button>
+          <button id="tabRegister" onclick="switchTab('register')" class="py-2.5 rounded-lg font-medium text-gray-400 hover:text-white transition">
+            注册
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-5">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">账号</label>
+            <input 
+              type="text" 
+              id="loginIdentifier"
+              placeholder="用户名或邮箱" 
+              class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 outline-none"
+              required
+            >
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">密码</label>
+            <input 
+              type="password" 
+              id="loginPassword"
+              placeholder="请输入密码" 
+              class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 outline-none"
+              required
+            >
+          </div>
+
+          <p id="loginError" class="text-red-400 text-sm hidden"></p>
+
+          <button type="submit" id="loginBtn" class="btn-primary w-full py-4 rounded-xl font-bold text-black">
+            登录
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-5 hidden">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">用户名</label>
+            <input 
+              type="text" 
+              id="regUsername"
+              placeholder="3-20 个字符" 
+              class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 outline-none"
+              required
+              minlength="3"
+              maxlength="20"
+            >
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">邮箱</label>
+            <input 
+              type="email" 
+              id="regEmail"
+              placeholder="your@email.com" 
+              class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 outline-none"
+              required
+            >
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">密码</label>
+            <input 
+              type="password" 
+              id="regPassword"
+              placeholder="至少 6 位" 
+              class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 outline-none"
+              required
+              minlength="6"
+            >
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">确认密码</label>
+            <input 
+              type="password" 
+              id="regPasswordConfirm"
+              placeholder="再次输入密码" 
+              class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 outline-none"
+              required
+              minlength="6"
+            >
+          </div>
+
+          <p id="registerError" class="text-red-400 text-sm hidden"></p>
+
+          <button type="submit" id="registerBtn" class="btn-primary w-full py-4 rounded-xl font-bold text-black">
+            注册
+          </button>
+        </form>
+
+        <div class="mt-6 text-center">
+          <a href="/" class="text-gray-400 hover:text-white text-sm transition">
+            ← 返回首页
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 已登录则跳转
+    window.onload = function() {
+      if (localStorage.getItem('token')) {
+        window.location.href = '/';
+      }
+    };
+
+    function switchTab(tab) {
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        registerForm.classList.add('hidden');
+        tabLogin.classList.add('tab-active');
+        tabLogin.classList.remove('text-gray-400');
+        tabRegister.classList.remove('tab-active');
+        tabRegister.classList.add('text-gray-400');
+      } else {
+        loginForm.classList.add('hidden');
+        registerForm.classList.remove('hidden');
+        tabRegister.classList.add('tab-active');
+        tabRegister.classList.remove('text-gray-400');
+        tabLogin.classList.remove('tab-active');
+        tabLogin.classList.add('text-gray-400');
+      }
+    }
+
+    function saveAuth(data) {
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const identifier = document.getElementById('loginIdentifier').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errorEl = document.getElementById('loginError');
+      const btn = document.getElementById('loginBtn');
+
+      errorEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = '登录中...';
+
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, password })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          saveAuth(data.data);
+          window.location.href = '/';
+        } else {
+          errorEl.textContent = data.error;
+          errorEl.classList.remove('hidden');
+        }
+      } catch (error) {
+        errorEl.textContent = '网络错误，请重试';
+        errorEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '登录';
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const username = document.getElementById('regUsername').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const confirm = document.getElementById('regPasswordConfirm').value;
+      const errorEl = document.getElementById('registerError');
+      const btn = document.getElementById('registerBtn');
+
+      errorEl.classList.add('hidden');
+
+      if (password !== confirm) {
+        errorEl.textContent = '两次密码输入不一致';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '注册中...';
+
+      try {
+        const response = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, email, password })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          saveAuth(data.data);
+          window.location.href = '/';
+        } else {
+          errorEl.textContent = data.error;
+          errorEl.classList.remove('hidden');
+        }
+      } catch (error) {
+        errorEl.textContent = '网络错误，请重试';
+        errorEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '注册';
+      }
+    }
+  </script>
+</body>
+</html>

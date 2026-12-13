@@ -97,7 +97,7 @@ function initDatabase() {
     )
   `);
 
-  // 统计表
+  // 统计表（按日聚合，订单完成时 upsert）
   db.exec(`
     CREATE TABLE IF NOT EXISTS statistics (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,6 +106,30 @@ function initDatabase() {
       success_orders INTEGER DEFAULT 0,
       failed_orders INTEGER DEFAULT 0,
       total_amount DECIMAL(10, 2) DEFAULT 0
+    )
+  `);
+
+  // 订单状态流转审计日志：谁在何时把订单从 A 状态改到 B 状态，为什么
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS order_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id VARCHAR(36) NOT NULL,
+      from_status VARCHAR(20),
+      to_status VARCHAR(20) NOT NULL,
+      reason TEXT,
+      actor VARCHAR(50) DEFAULT 'system',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id)`);
+
+  // 请求去重（幂等）：submit 重试时返回首次结果，避免重复建单/充值
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS request_dedup (
+      key VARCHAR(64) PRIMARY KEY,
+      status VARCHAR(20) DEFAULT 'processing',
+      result TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
 
@@ -134,11 +158,16 @@ function initDatabase() {
     )
   `);
 
-  // 兼容旧库：增量补齐订单字段
+  // 兼容旧库：增量补齐字段（幂等：字段已存在则忽略）
   const migrations = [
     `ALTER TABLE orders ADD COLUMN user_id INTEGER`,
     `ALTER TABLE orders ADD COLUMN attempts INTEGER DEFAULT 0`,
-    `ALTER TABLE orders ADD COLUMN refunded_at DATETIME`
+    `ALTER TABLE orders ADD COLUMN refunded_at DATETIME`,
+    `ALTER TABLE channels ADD COLUMN success_count INTEGER DEFAULT 0`,
+    `ALTER TABLE channels ADD COLUMN fail_count INTEGER DEFAULT 0`,
+    `ALTER TABLE channels ADD COLUMN last_success_at DATETIME`,
+    `ALTER TABLE channels ADD COLUMN last_fail_at DATETIME`,
+    `ALTER TABLE channels ADD COLUMN circuit_open_until DATETIME`
   ];
   for (const sql of migrations) {
     try {
@@ -246,19 +275,141 @@ const ALLOWED_TRANSITIONS = {
   refunded: ['refunded', 'completed']
 };
 
-function updateOrderStatus(orderId, status, errorMessage = null) {
-  const order = getOrder(orderId);
-  if (!order) throw new Error('订单不存在');
-  if (status !== order.status && !(ALLOWED_TRANSITIONS[order.status] || []).includes(status)) {
-    throw new Error(`非法状态流转: ${order.status} -> ${status}`);
-  }
-  const extra = status === 'completed' ? ", completed_at = datetime('now')" : '';
+function updateOrderStatus(orderId, status, errorMessage = null, actor = 'system') {
+  return withTransaction(() => {
+    const order = getOrder(orderId);
+    if (!order) throw new Error('订单不存在');
+    if (status !== order.status && !(ALLOWED_TRANSITIONS[order.status] || []).includes(status)) {
+      throw new Error(`非法状态流转: ${order.status} -> ${status}`);
+    }
+    const extra = status === 'completed' ? ", completed_at = datetime('now')" : '';
+    const stmt = db.prepare(`
+      UPDATE orders
+      SET status = ?, error_message = ?, attempts = attempts + 1, updated_at = datetime('now')${extra}
+      WHERE order_id = ?
+    `);
+    const result = stmt.run(status, errorMessage, orderId);
+    recordOrderEvent(orderId, order.status, status, errorMessage, actor);
+    // 终态写入按日统计（completed / failed / refunded 各计一次）
+    if (['completed', 'failed', 'refunded'].includes(status)) {
+      recordDailyStat(order, status);
+    }
+    return result;
+  });
+}
+
+// 记录订单状态流转审计轨迹
+function recordOrderEvent(orderId, fromStatus, toStatus, reason = null, actor = 'system') {
   const stmt = db.prepare(`
-    UPDATE orders
-    SET status = ?, error_message = ?, attempts = attempts + 1, updated_at = datetime('now')${extra}
-    WHERE order_id = ?
+    INSERT INTO order_events (order_id, from_status, to_status, reason, actor)
+    VALUES (?, ?, ?, ?, ?)
   `);
-  return stmt.run(status, errorMessage, orderId);
+  return stmt.run(orderId, fromStatus, toStatus, reason, actor);
+}
+
+function getOrderEvents(orderId) {
+  const stmt = db.prepare(`
+    SELECT from_status, to_status, reason, actor, created_at
+    FROM order_events WHERE order_id = ? ORDER BY id ASC
+  `);
+  return stmt.all(orderId);
+}
+
+// 按日 upsert 统计：以订单「进入终态当天」为口径，金额取卡面价
+function recordDailyStat(order, finalStatus) {
+  const day = sqliteNow().slice(0, 10);
+  const statusCol = finalStatus === 'completed'
+    ? 'success_orders'
+    : (finalStatus === 'failed' ? 'failed_orders' : null);
+  db.prepare(`
+    INSERT INTO statistics (date, total_orders) VALUES (?, 1)
+    ON CONFLICT(date) DO UPDATE SET total_orders = total_orders + 1
+  `).run(day);
+  if (statusCol) {
+    db.prepare(`UPDATE statistics SET ${statusCol} = ${statusCol} + 1 WHERE date = ?`).run(day);
+  }
+  if (finalStatus === 'completed') {
+    db.prepare(`UPDATE statistics SET total_amount = total_amount + ? WHERE date = ?`)
+      .run(order.price || 0, day);
+  }
+}
+
+// 按日趋势：最近 N 天（含无数据日补零），供管理员分析界面使用
+function getDailyStats(days = 7) {
+  const rows = db.prepare(`
+    SELECT date, total_orders, success_orders, failed_orders, total_amount
+    FROM statistics ORDER BY date DESC LIMIT ?
+  `).all(Math.max(1, Math.min(days, 90)));
+  return rows.reverse();
+}
+
+// 分产品/套餐聚合
+function getProductStats() {
+  return db.prepare(`
+    SELECT rc.product_name AS name, COUNT(*) AS orders,
+      SUM(CASE WHEN o.status='completed' THEN 1 ELSE 0 END) AS success,
+      SUM(CASE WHEN o.status='completed' THEN rc.price ELSE 0 END) AS amount
+    FROM orders o LEFT JOIN redeem_codes rc ON rc.id = o.code_id
+    GROUP BY rc.product_name ORDER BY orders DESC
+  `).all();
+}
+
+// 通道健康度：成功/失败次数 + 成功率 + 熔断状态
+function getChannelHealth() {
+  return db.prepare(`
+    SELECT id, name, type, status, priority, success_count, fail_count,
+      last_success_at, last_fail_at, circuit_open_until,
+      CASE WHEN (success_count + fail_count) > 0
+        THEN ROUND(success_count * 100.0 / (success_count + fail_count), 1)
+        ELSE NULL END AS success_rate
+    FROM channels ORDER BY priority DESC, id ASC
+  `).all();
+}
+
+// 记录通道调用结果；连续失败达阈值则熔断一段时间（借鉴 sub2api 的账号健康调度）
+function recordChannelResult(channelId, success, error = null) {
+  return withTransaction(() => {
+    const ch = db.prepare('SELECT * FROM channels WHERE id = ?').get(channelId);
+    if (!ch) return;
+    if (success) {
+      db.prepare(`
+        UPDATE channels SET success_count = success_count + 1,
+          last_success_at = datetime('now'), fail_count = 0, circuit_open_until = NULL
+        WHERE id = ?
+      `).run(channelId);
+    } else {
+      const nextFails = (ch.fail_count || 0) + 1;
+      const threshold = Number(process.env.CHANNEL_CIRCUIT_THRESHOLD) || 3;
+      const cooldownMin = Number(process.env.CHANNEL_CIRCUIT_COOLDOWN_MIN) || 10;
+      const openUntil = nextFails >= threshold
+        ? sqliteNow(new Date(Date.now() + cooldownMin * 60_000))
+        : ch.circuit_open_until;
+      db.prepare(`
+        UPDATE channels SET fail_count = ?, last_fail_at = datetime('now'),
+          circuit_open_until = ? WHERE id = ?
+      `).run(nextFails, openUntil, channelId);
+      if (error) {
+        // 审计：通道失败也进事件表，actor 标记通道名
+        db.prepare(`
+          INSERT INTO order_events (order_id, from_status, to_status, reason, actor)
+          VALUES (?, 'channel', 'failed', ?, ?)
+        `).run(`channel:${channelId}`, String(error).slice(0, 500), ch.name);
+      }
+    }
+  });
+}
+
+// 过滤出当前未被熔断、且处于 active 的通道
+function getHealthyChannels() {
+  return db.prepare(`
+    SELECT * FROM channels
+    WHERE status = 'active'
+      AND (circuit_open_until IS NULL OR circuit_open_until <= datetime('now'))
+    ORDER BY priority DESC,
+      CASE WHEN success_count + fail_count > 0
+        THEN success_count * 1.0 / (success_count + fail_count) ELSE 0.5 END DESC,
+      id ASC
+  `).all();
 }
 
 // Get all orders (admin)
@@ -287,8 +438,113 @@ function getStats() {
   return stmt.get();
 }
 
+// ============================================
+// 请求幂等（submit 重试返回首次结果，避免重复下单/充值）
+// ============================================
+
+// 幂等键归一化：把任意长度输入压成固定长度摘要，避免超长/特殊字符入库。
+function normIdemKey(key) {
+  if (!key) return null;
+  return crypto.createHash('sha256').update(String(key)).digest('hex');
+}
+
+// 尝试占用一个幂等键：返回 true 表示本次请求可执行；false 表示已有请求在处理或已完成。
+function acquireIdempotency(key) {
+  const k = normIdemKey(key);
+  if (!k) return true; // 未提供幂等键则跳过去重
+  const stmt = db.prepare(`
+    INSERT OR IGNORE INTO request_dedup (key, status) VALUES (?, 'processing')
+  `);
+  return stmt.run(k).changes === 1;
+}
+
+function getIdempotency(key) {
+  const k = normIdemKey(key);
+  if (!k) return null;
+  return db.prepare('SELECT status, result FROM request_dedup WHERE key = ?').get(k) || null;
+}
+
+function completeIdempotency(key, result) {
+  const k = normIdemKey(key);
+  if (!k) return;
+  db.prepare(`
+    UPDATE request_dedup SET status = 'done', result = ? WHERE key = ?
+  `).run(JSON.stringify(result), k);
+}
+
+function failIdempotency(key) {
+  const k = normIdemKey(key);
+  if (!k) return;
+  db.prepare('DELETE FROM request_dedup WHERE key = ?').run(k);
+}
+
+// 清理过期去重记录（保留 1 小时），可在启动时或定时任务调用
+function cleanStaleIdempotency() {
+  return db.prepare(`
+    DELETE FROM request_dedup
+    WHERE created_at < datetime('now', '-1 hour')
+  `).run().changes;
+}
+
+// 僵尸订单回收：充值进程崩溃/上游永不返回时，订单会永久卡在 processing 且卡密被占用。
+// 启动时与定时任务把超过阈值（默认 30 分钟）的 processing 订单置为 failed 并退卡。
+function recoverStaleOrders(staleMinutes = 30) {
+  return withTransaction(() => {
+    const stale = db.prepare(`
+      SELECT order_id FROM orders
+      WHERE status = 'processing'
+        AND created_at < datetime('now', ?)
+    `).all(`-${Math.max(1, staleMinutes)} minutes`);
+    let recovered = 0;
+    for (const { order_id: orderId } of stale) {
+      db.prepare(`
+        UPDATE orders SET status='failed',
+          error_message='订单超时：充值未返回结果，已自动退卡',
+          updated_at=datetime('now') WHERE order_id=?
+      `).run(orderId);
+      recordOrderEvent(orderId, 'processing', 'failed', '超时自动回收', 'recovery');
+      const order = getOrder(orderId);
+      if (order) recordDailyStat(order, 'failed');
+      db.prepare(`
+        UPDATE redeem_codes SET status='unused', used_at=NULL, order_id=NULL
+        WHERE order_id=?
+      `).run(orderId);
+      recovered += 1;
+    }
+    return recovered;
+  });
+}
+
+// 健康快照：DB 连通性 + 订单积压 + 通道可用数
+function getHealthSnapshot() {
+  const pending = db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status='processing'`).get().n;
+  const channels = db.prepare(`SELECT COUNT(*) AS n FROM channels WHERE status='active'`).get().n;
+  const healthy = db.prepare(`
+    SELECT COUNT(*) AS n FROM channels
+    WHERE status='active' AND (circuit_open_until IS NULL OR circuit_open_until <= datetime('now'))
+  `).get().n;
+  return {
+    db: 'ok',
+    uptimeSeconds: Math.floor(process.uptime()),
+    pendingOrders: pending,
+    activeChannels: channels,
+    healthyChannels: healthy
+  };
+}
+
 // Generate batch codes
 function generateCodes(count, type, productName, price) {
+  const n = Math.floor(Number(count));
+  const amount = Number(price);
+  if (!Number.isInteger(n) || n < 1 || n > 1000) {
+    throw new Error('生成数量必须是 1-1000 的整数');
+  }
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error('价格必须是非负数');
+  }
+  if (!type || !productName) {
+    throw new Error('商品类型与名称不能为空');
+  }
   const generated = [];
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const length = parseInt(process.env.REDEEM_CODE_LENGTH) || 16;
@@ -298,12 +554,12 @@ function generateCodes(count, type, productName, price) {
     VALUES (?, ?, ?, ?)
   `);
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < n; i++) {
     let code = '';
     for (let j = 0; j < length; j++) {
       code += chars.charAt(crypto.randomInt(chars.length));
     }
-    generated.push({ code, type, productName, price });
+    generated.push({ code, type, productName, price: amount });
   }
 
   withTransaction(() => {
@@ -440,8 +696,21 @@ module.exports = {
   createOrder,
   getOrder,
   updateOrderStatus,
+  getOrderEvents,
   getOrders,
   getStats,
+  getDailyStats,
+  getProductStats,
+  getChannelHealth,
+  getHealthyChannels,
+  recordChannelResult,
+  acquireIdempotency,
+  getIdempotency,
+  completeIdempotency,
+  failIdempotency,
+  cleanStaleIdempotency,
+  recoverStaleOrders,
+  getHealthSnapshot,
   generateCodes,
   getChannels,
   addChannel,

@@ -184,6 +184,7 @@
       <button class="tab-btn active" onclick="showTab('orders')">订单管理</button>
       <button class="tab-btn" onclick="showTab('codes')">生成卡密</button>
       <button class="tab-btn" onclick="showTab('channels')">充值通道</button>
+      <button class="tab-btn" onclick="showTab('analytics')">数据分析</button>
     </div>
     
     <!-- Orders Tab -->
@@ -254,9 +255,9 @@
           <div class="form-group">
             <label>通道类型</label>
             <select id="channelType">
-              <option value="chatgpt">ChatGPT</option>
-              <option value="claude">Claude</option>
-              <option value="gemini">Gemini</option>
+              <option value="mock">mock（本地验证，不发真实请求）</option>
+              <option value="http">http（自定义供应商 API）</option>
+              <option value="oneapi">oneapi（One API 充值）</option>
             </select>
           </div>
           <div class="form-group">
@@ -268,6 +269,28 @@
           </div>
         </div>
         <div id="channelsList"></div>
+      </div>
+    </div>
+
+    <!-- Analytics Tab -->
+    <div id="tab-analytics" style="display: none;">
+      <div class="card">
+        <div class="card-title">近 7 日趋势</div>
+        <div id="dailyTrend" class="loading">加载中...</div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <div class="card-title">商品分布</div>
+        <table>
+          <thead><tr><th>商品</th><th>订单数</th><th>成功</th><th>金额</th></tr></thead>
+          <tbody id="productStats"><tr><td colspan="4" class="loading">加载中...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <div class="card-title">通道健康度（连续失败自动熔断）</div>
+        <table>
+          <thead><tr><th>通道</th><th>类型</th><th>成功率</th><th>成功/失败</th><th>状态</th></tr></thead>
+          <tbody id="channelHealth"><tr><td colspan="5" class="loading">加载中...</td></tr></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -346,14 +369,73 @@
       document.getElementById('tab-orders').style.display = 'none';
       document.getElementById('tab-codes').style.display = 'none';
       document.getElementById('tab-channels').style.display = 'none';
+      document.getElementById('tab-analytics').style.display = 'none';
       
       document.getElementById('tab-' + tab).style.display = 'block';
       
       if (tab === 'orders') loadStats();
+      if (tab === 'analytics') loadAnalytics();
+      if (tab === 'channels') loadChannels();
     }
     
     function refreshData() {
       loadStats();
+    }
+
+    async function loadAnalytics() {
+      try {
+        const response = await fetch('/api/admin/analytics?days=7', { headers: authHeaders() });
+        const data = await response.json();
+        if (!data.success) { handleAuthError(data); return; }
+        const { daily, products, channels } = data.data;
+
+        // 趋势
+        const trend = document.getElementById('dailyTrend');
+        if (!daily || daily.length === 0) {
+          trend.innerHTML = '暂无统计数据';
+        } else {
+          trend.innerHTML = daily.map(d => `
+            <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #222;">
+              <span>${d.date}</span>
+              <span>订单 ${d.total_orders} · 成功 ${d.success_orders} · 失败 ${d.failed_orders} · ¥${d.total_amount}</span>
+            </div>
+          `).join('');
+        }
+
+        // 商品分布
+        const pBody = document.getElementById('productStats');
+        pBody.innerHTML = (products && products.length)
+          ? products.map(p => `<tr><td>${p.name || '-'}</td><td>${p.orders}</td><td class="green">${p.success}</td><td>¥${p.amount}</td></tr>`).join('')
+          : '<tr><td colspan="4" class="loading">暂无数据</td></tr>';
+
+        // 通道健康
+        const cBody = document.getElementById('channelHealth');
+        cBody.innerHTML = (channels && channels.length)
+          ? channels.map(c => {
+              const cooling = c.circuit_open_until && new Date(c.circuit_open_until.replace(' ', 'T') + 'Z') > new Date();
+              const status = cooling ? '<span class="status failed">熔断中</span>' : `<span class="status ${c.status}">${c.status}</span>`;
+              const rate = c.success_rate === null ? '-' : c.success_rate + '%';
+              return `<tr><td>${c.name}</td><td>${c.type}</td><td>${rate}</td><td>${c.success_count}/${c.fail_count}</td><td>${status}</td></tr>`;
+            }).join('')
+          : '<tr><td colspan="5" class="loading">暂无通道</td></tr>';
+      } catch (error) {
+        console.error('Failed to load analytics:', error);
+      }
+    }
+
+    async function loadChannels() {
+      try {
+        const response = await fetch('/api/admin/channels', { headers: authHeaders() });
+        const data = await response.json();
+        if (!data.success) { handleAuthError(data); return; }
+        const list = document.getElementById('channelsList');
+        const channels = data.data || [];
+        list.innerHTML = channels.length
+          ? channels.map(c => `<div style="padding:8px 0;border-bottom:1px solid #222;">${c.name} <span style="color:#888">(${c.type})</span></div>`).join('')
+          : '<div class="loading">暂无通道</div>';
+      } catch (error) {
+        console.error('Failed to load channels:', error);
+      }
     }
     
     async function generateCodes() {

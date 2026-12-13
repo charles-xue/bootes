@@ -7,6 +7,9 @@ const redeemRoutes = require('./routes/redeem');
 const adminRoutes = require('./routes/admin');
 const channelRoutes = require('./routes/channel');
 const authRoutes = require('./routes/auth');
+const { requireAuth, requireAdmin } = authRoutes;
+const createAccountRouter = require('./routes/account');
+const { wireAutoIssue } = require('./services/auto-issue');
 const db = require('./db');
 
 const app = express();
@@ -14,6 +17,20 @@ const app = express();
 // Initialize database + 引导创建管理员（由环境变量提供，幂等）
 db.initDatabase();
 db.ensureBootstrapAdmin();
+db.cleanStaleIdempotency();
+// 启动时回收僵尸订单，并每 10 分钟巡检一次，避免卡密被永久占用
+const STALE_MIN = Number(process.env.STALE_ORDER_MINUTES) || 30;
+const recovered = db.recoverStaleOrders(STALE_MIN);
+if (recovered) console.log(`[recovery] 已回收 ${recovered} 笔超时订单`);
+setInterval(() => {
+  try {
+    const n = db.recoverStaleOrders(STALE_MIN);
+    db.cleanStaleIdempotency();
+    if (n) console.log(`[recovery] 定时回收 ${n} 笔超时订单`);
+  } catch (error) {
+    console.error('[recovery] 回收失败:', error.message);
+  }
+}, 10 * 60_000).unref();
 const PORT = process.env.PORT || 3000;
 
 // Middleware —— CORS 白名单：默认仅同源，可通过 ALLOWED_ORIGINS 逗号分隔放行
@@ -34,6 +51,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/redeem', redeemRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
+// 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）
+app.use('/api/account', createAccountRouter({ db, requireAuth, requireAdmin }));
+wireAutoIssue(db);
 
 // Serve frontend pages
 app.get('/', (req, res) => {
@@ -52,9 +72,14 @@ app.get('/result', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/result.html'));
 });
 
-// Health check
+// Health check（含 DB 连通性、订单积压、通道健康度，便于监控接入）
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  try {
+    const snapshot = db.getHealthSnapshot();
+    res.json({ status: 'ok', timestamp: new Date().toISOString(), ...snapshot });
+  } catch (error) {
+    res.status(503).json({ status: 'error', error: error.message });
+  }
 });
 
 app.listen(PORT, () => {

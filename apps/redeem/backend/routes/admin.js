@@ -24,26 +24,57 @@ router.get('/stats', (req, res) => {
   }
 });
 
-// Get all orders
+// Get all orders（分页参数做上限约束，防止一次性拉取全库）
 router.get('/orders', (req, res) => {
   try {
-    const { page = 1, limit = 50 } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(parseInt(req.query.limit, 10) || 50, 200));
     const offset = (page - 1) * limit;
-    
-    const orders = db.getOrders(parseInt(limit), offset);
+
+    const orders = db.getOrders(limit, offset);
     const stats = db.getStats();
-    
+
     res.json({
       success: true,
       data: {
         orders,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page,
+          limit,
           total: stats.total_orders
         }
       }
     });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 分析数据：按日趋势 + 分产品聚合 + 通道健康度（借鉴竞品的管理员分析界面）
+router.get('/analytics', (req, res) => {
+  try {
+    const days = Math.max(1, Math.min(parseInt(req.query.days, 10) || 7, 90));
+    res.json({
+      success: true,
+      data: {
+        daily: db.getDailyStats(days),
+        products: db.getProductStats(),
+        channels: db.getChannelHealth()
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 订单状态流转审计轨迹
+router.get('/orders/:orderId/events', (req, res) => {
+  try {
+    const events = db.getOrderEvents(req.params.orderId);
+    if (!events.length && !db.getOrder(req.params.orderId)) {
+      return res.status(404).json({ error: '订单不存在' });
+    }
+    res.json({ success: true, data: events });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

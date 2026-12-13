@@ -4,27 +4,35 @@ AI 服务代充卡密兑换系统，支持 ChatGPT Plus/Pro 等服务的自动�
 
 ## 功能特性
 
-- 卡密验证与核销
-- Session 登录凭证提交
-- 账号信息查询（当前套餐、到期时间）
-- 自动充值通道
-- 实时充值状态反馈
-- 多套餐支持
+- 卡密验证与原子核销（防并发复用）
+- Session 登录凭证提交、账号信息查询
+- 自动充值通道（mock / http / oneapi），失败自动退卡、可重试
+- 请求幂等（`Idempotency-Key`）、僵尸订单自动回收
+- 通道健康度：连续失败自动熔断，按成功率调度
+- 管理员分析：按日趋势、商品分布、通道健康、订单审计轨迹
+- 用户中心（我的订单、令牌凭据，按 owner 隔离，不回传会话凭证）
+- One API 令牌完成后自动发放（可配，未配置时静默跳过）
+- 用户认证（登录/注册、HMAC token 入库）、限流、CORS 白名单
 
 ## 系统架构
 
 ```
-├── frontend/          # 前端页面
-│   ├── index.html    # 首页/卡密验证
-│   ├── submit.html   # 提交凭证
-│   └── result.html   # 结果展示
-├── backend/          # 后端 API
-│   ├── server.js     # 主服务
-│   ├── routes/       # 路由
-│   ├── services/     # 业务逻辑
-│   └── channels/     # 充值通道（对接各平台）
-├── config/           # 配置文件
-└── docker-compose.yml # 一键部署
+├── frontend/              # 前端页面（Tailwind CDN，无构建）
+│   ├── index.html         # 首页/卡密验证
+│   ├── submit.html        # 提交凭证
+│   ├── result.html        # 结果展示
+│   ├── login.html         # 登录/注册
+│   └── admin.html         # 管理后台（含数据分析）
+├── backend/               # 后端 API
+│   ├── server.js          # 主服务（含启动回收/定时巡检）
+│   ├── db.js              # SQLite 数据层（事务/统计/审计/幂等/熔断）
+│   ├── routes/            # auth / redeem / admin / channel / account
+│   ├── services/          # recharge / oneapi-client / credential-store / auto-issue
+│   ├── middleware/rateLimit.js
+│   └── test/              # node:test 单元测试
+├── Dockerfile
+├── docker-compose.yml     # 本地调试用
+└── .env.example
 ```
 
 ## 部署方式
@@ -51,10 +59,18 @@ node server.js
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
 | PORT | 服务端口 | 3000 |
-| DB_TYPE | 数据库类型 (sqlite/mysql) | sqlite |
 | DB_PATH | SQLite 数据库路径 | ./data/redeem.db |
-| SESSION_SECRET | Session 密钥 | random |
+| SESSION_SECRET | Session/HMAC 密钥（生产必填强随机串） | 随机临时值（重启失效） |
+| ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD | 首次启动引导创建管理员（幂等） | 无（跳过创建） |
+| ALLOWED_ORIGINS | CORS 白名单，逗号分隔 | 空（仅同源） |
 | REDEEM_CODE_LENGTH | 卡密长度 | 16 |
+| STALE_ORDER_MINUTES | 僵尸订单回收阈值（分钟） | 30 |
+| CHANNEL_CIRCUIT_THRESHOLD | 通道熔断的连续失败次数 | 3 |
+| CHANNEL_CIRCUIT_COOLDOWN_MIN | 熔断冷却时长（分钟） | 10 |
+| ONEAPI_BASE_URL / ONEAPI_ADMIN_USER / ONEAPI_ADMIN_PASSWORD | One API 管理端地址与管理员账号（密码非空才启用自动发卡；compose 内 baseUrl 用 `http://one-api`） | 无 |
+| ONEAPI_SESSION_COOKIE | 可选的固定会话 Cookie（避免每次登录） | 无 |
+| ONEAPI_DEFAULT_QUOTA | 自动发放令牌的默认额度 | 0 |
+| ONEAPI_TIMEOUT_MS | 调用 One API 的超时（毫秒） | 8000 |
 
 ## 充值通道
 
@@ -91,14 +107,29 @@ node server.js
 2. 立即调用所选充值通道；成功 → `completed`，失败 → `failed` 并在同一事务退卡为 `refunded`。
 3. 失败订单可用 `POST /api/redeem/retry/:orderId`（需登录）重新领取卡密并重试；管理员也可走 `/api/channel/process/:orderId` 手工重放。
 
-运行测试：`cd backend && npm test`。
+### 新增的管理接口
+
+| 接口 | 说明 |
+|------|------|
+| `GET /api/admin/analytics?days=7` | 按日趋势 + 商品分布 + 通道健康度 |
+| `GET /api/admin/orders/:orderId/events` | 订单状态流转审计轨迹 |
+| `GET /health` | DB 连通性、积压订单数、活跃/健康通道数 |
+
+### 幂等提交
+
+`POST /api/redeem/submit` 可带 `Idempotency-Key` 请求头。相同 key 的重试会返回首次结果，不会重复下单或重复调用充值通道；处理中的重复请求返回 409。key 以 SHA-256 摘要入库，不存明文。
+
+### 通道熔断
+
+通道连续失败达到 `CHANNEL_CIRCUIT_THRESHOLD`（默认 3）后，自动熔断 `CHANNEL_CIRCUIT_COOLDOWN_MIN`（默认 10）分钟，期间不参与自动调度；管理员手工指定仍可用。成功后连续失败计数清零。
+
+运行测试：`cd backend && npm test`（当前 20 个用例，无需外部依赖）。
 
 ## 目录结构说明
 
 - `frontend/` - 用户可见的网页界面
-- `backend/` - 服务端代码，处理业务逻辑
-- `channels/` - 各平台的充值接口适配器
-- `migrations/` - 数据库迁移脚本
+- `backend/` - 服务端代码（数据层/路由/适配器/中间件/测试）
+- `vendor/`（项目根）- 竞品参考档案（`../vendor/*/REFERENCE.md`），只读
 
 ## License
 

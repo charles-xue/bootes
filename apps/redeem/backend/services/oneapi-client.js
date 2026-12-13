@@ -1,0 +1,105 @@
+'use strict';
+
+// One API 管理员客户端：登录 -> 创建令牌 -> 返回 key。
+// 全部凭证只来自环境变量，绝不入库、绝不经公开 API 透传。
+// 未配置时给出清晰错误，兑换系统会据此降级为 mock，不会假装发货。
+
+const DEFAULT_TIMEOUT_MS = 8000;
+
+function configFromEnv() {
+  return {
+    baseUrl: (process.env.ONEAPI_BASE_URL || '').replace(/\/+$/, ''),
+    username: process.env.ONEAPI_ADMIN_USER || 'root',
+    password: process.env.ONEAPI_ADMIN_PASSWORD || '',
+    // 可选：直接提供管理员 session cookie（sk-... 之外的 CMS 会话），跳过登录
+    sessionCookie: process.env.ONEAPI_SESSION_COOKIE || '',
+  };
+}
+
+function isConfigured() {
+  const c = configFromEnv();
+  return Boolean(c.baseUrl && (c.sessionCookie || c.password));
+}
+
+async function fetchJson(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(Number(process.env.ONEAPI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS),
+  });
+  const text = await response.text();
+  let payload;
+  try { payload = JSON.parse(text); } catch (_) { payload = { raw: text.slice(0, 500) }; }
+  return { ok: response.ok, status: response.status, payload, headers: response.headers };
+}
+
+// One API 登录：POST /api/user/login -> 成功时 Set-Cookie: session=...
+async function login(cfg) {
+  const { payload, ok } = await fetchJson(`${cfg.baseUrl}/api/user/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: cfg.username, password: cfg.password }),
+  });
+  // One API 无论成功失败都返回 200，用 success 字段判定
+  if (!payload.success) {
+    throw new Error(`One API 登录失败: ${payload.message || '凭证错误'}`);
+  }
+  // 尝试从常见字段拿 cookie；若响应体没给，则依赖 set-cookie（fetch 不暴露给 JS，
+  // 因此推荐直接配置 ONEAPI_SESSION_COOKIE）。
+  return payload.data?.cookie || payload.data?.session || null;
+}
+
+function cookieHeader(cfg, sessionFromLogin) {
+  if (cfg.sessionCookie) {
+    return cfg.sessionCookie.startsWith('session=')
+      ? cfg.sessionCookie
+      : `session=${cfg.sessionCookie}`;
+  }
+  if (sessionFromLogin) {
+    return sessionFromLogin.startsWith('session=')
+      ? sessionFromLogin
+      : `session=${sessionFromLogin}`;
+  }
+  return '';
+}
+
+// 创建令牌：POST /api/token/
+// body 字段来自 One API 的 model.Token（见 vendor/one-api/controller/token.go AddToken）
+async function createToken({ name, remainQuota, expiredTime, models }) {
+  const cfg = configFromEnv();
+  if (!cfg.baseUrl) throw new Error('ONEAPI_BASE_URL 未配置');
+  if (!cfg.sessionCookie && !cfg.password) {
+    throw new Error('ONEAPI_SESSION_COOKIE 或 ONEAPI_ADMIN_PASSWORD 未配置');
+  }
+
+  let session = cfg.sessionCookie;
+  if (!session) session = await login(cfg);
+  const cookie = cookieHeader(cfg, session);
+  if (!cookie) {
+    throw new Error('无法获取 One API 管理员会话，请在 .env 设置 ONEAPI_SESSION_COOKIE');
+  }
+
+  const body = {
+    name: String(name || 'redeem').slice(0, 50),
+    remain_quota: Number(remainQuota) || 0,
+    expired_time: Number(expiredTime) || -1,
+    unlimited_quota: false,
+  };
+  if (models) body.models = String(models);
+
+  const { payload } = await fetchJson(`${cfg.baseUrl}/api/token/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify(body),
+  });
+  if (!payload.success || !payload.data?.key) {
+    throw new Error(`One API 创建令牌失败: ${payload.message || '未知错误'}`);
+  }
+  return {
+    key: payload.data.key,
+    tokenId: payload.data.id,
+    name: payload.data.name,
+    remainQuota: payload.data.remain_quota,
+  };
+}
+
+module.exports = { isConfigured, configFromEnv, login, createToken, fetchJson };

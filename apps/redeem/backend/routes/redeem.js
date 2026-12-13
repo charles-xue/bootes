@@ -23,13 +23,16 @@ function pickChannel(channels, order, channelName) {
     const byPlan = channels.find((channel) => (channel.config || '').includes(order.target_plan));
     if (byPlan) return byPlan;
   }
+  // 健康调度：只用未熔断通道，按优先级 / 成功率排序（getHealthyChannels 已排好序）
   return channels[0] || null;
 }
 
 async function runRecharge(order, channelName) {
-  const channel = pickChannel(db.getChannels(), order, channelName);
+  // 指定通道时仍允许（管理员手工重放），但自动选择只用健康通道
+  const pool = channelName ? db.getChannels() : db.getHealthyChannels();
+  const channel = pickChannel(pool, order, channelName);
   if (!channel) {
-    const error = '没有可用的充值通道，请先在后台添加 mock 或 http 通道';
+    const error = '没有可用的充值通道（可能全部处于熔断冷却中），请先在后台配置';
     db.updateOrderStatus(order.order_id, 'failed', error);
     db.refundCode(order.order_id, error);
     return { success: false, error };
@@ -42,10 +45,13 @@ async function runRecharge(order, channelName) {
     result = { success: false, error: error.message };
   }
 
+  // 记录通道健康度：成功清零连续失败，连续失败达阈值自动熔断
+  db.recordChannelResult(channel.id, result.success, result.error || null);
+
   if (result.success) {
-    db.updateOrderStatus(order.order_id, 'completed');
+    db.updateOrderStatus(order.order_id, 'completed', null, 'recharge');
   } else {
-    db.updateOrderStatus(order.order_id, 'failed', result.error || '未知原因');
+    db.updateOrderStatus(order.order_id, 'failed', result.error || '未知原因', 'recharge');
     db.refundCode(order.order_id, result.error || '充值失败');
   }
   return { ...result, channel: channel.name, type: channel.type };
@@ -76,11 +82,24 @@ router.post('/verify', (req, res) => {
 });
 
 // Atomically claim code -> recharge -> complete, or refund the code on failure.
+// 支持 Idempotency-Key 头：网络重试返回首次结果，避免重复下单/重复充值。
 router.post('/submit', async (req, res) => {
+  const idemKey = req.headers['idempotency-key'] || null;
+  let acquired = false;
   try {
     const { code, session, email, channel } = req.body;
     if (!code || !session || !email) {
       return res.status(400).json({ error: '缺少必要参数' });
+    }
+
+    // 幂等：同一 key 的并发/重试请求，已完成则返回缓存结果，处理中则提示稍后
+    acquired = db.acquireIdempotency(idemKey);
+    if (!acquired) {
+      const prior = db.getIdempotency(idemKey);
+      if (prior?.status === 'done' && prior.result) {
+        return res.json(JSON.parse(prior.result));
+      }
+      return res.status(409).json({ error: '重复请求正在处理中，请稍后查询订单状态' });
     }
 
     const user = optionalUser(req);
@@ -94,7 +113,7 @@ router.post('/submit', async (req, res) => {
     const order = db.getOrder(orderResult.orderId);
     const result = await runRecharge(order, channel);
 
-    res.json({
+    const response = {
       success: true,
       data: {
         orderId: orderResult.orderId,
@@ -103,8 +122,12 @@ router.post('/submit', async (req, res) => {
         channel: result.channel || null,
         error: result.error || null
       }
-    });
+    };
+    db.completeIdempotency(idemKey, response);
+    acquired = false; // 已完成，避免 catch 误清理
+    res.json(response);
   } catch (error) {
+    if (acquired) db.failIdempotency(idemKey);
     res.status(400).json({ error: error.message });
   }
 });

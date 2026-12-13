@@ -34,10 +34,11 @@ router.post('/process/:orderId', async (req, res) => {
       result = { success: false, error: error.message };
     }
 
+    db.recordChannelResult(channel.id, result.success, result.error || null);
     if (result.success) {
-      db.updateOrderStatus(orderId, 'completed');
+      db.updateOrderStatus(orderId, 'completed', null, 'admin-replay');
     } else {
-      db.updateOrderStatus(orderId, 'failed', result.error || '未知原因');
+      db.updateOrderStatus(orderId, 'failed', result.error || '未知原因', 'admin-replay');
       db.refundCode(orderId, result.error || '充值失败');
     }
 

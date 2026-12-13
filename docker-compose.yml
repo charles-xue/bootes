@@ -40,6 +40,17 @@ services:
       - DB_TYPE=sqlite
       - DB_PATH=/app/data/redeem.db
       - SESSION_SECRET=${SESSION_SECRET:?请先在 .env 设置 SESSION_SECRET}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - STALE_ORDER_MINUTES=${STALE_ORDER_MINUTES:-30}
+      - CHANNEL_CIRCUIT_THRESHOLD=${CHANNEL_CIRCUIT_THRESHOLD:-3}
+      - CHANNEL_CIRCUIT_COOLDOWN_MIN=${CHANNEL_CIRCUIT_COOLDOWN_MIN:-10}
+      - ONEAPI_BASE_URL=${ONEAPI_BASE_URL:-http://one-api}
+      - ONEAPI_ADMIN_USER=${ONEAPI_ADMIN_USER:-root}
+      - ONEAPI_ADMIN_PASSWORD=${ONEAPI_ADMIN_PASSWORD:-}
+      - ONEAPI_DEFAULT_QUOTA=${ONEAPI_DEFAULT_QUOTA:-0}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -97,10 +108,8 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
-      - "443:443"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./ssl:/etc/nginx/ssl:ro
     depends_on:
       - shop
       - redeem
@@ -112,8 +121,4 @@ networks:
   ai-network:
     driver: bridge
 
-volumes:
-  shop-uploads:
-  redeem-data:
-  one-api-data:
-  mysql-data:
+# 数据目录使用 bind mount（./mysql-data 等），无需声明 named volumes。

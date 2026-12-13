@@ -167,7 +167,9 @@ function initDatabase() {
     `ALTER TABLE channels ADD COLUMN fail_count INTEGER DEFAULT 0`,
     `ALTER TABLE channels ADD COLUMN last_success_at DATETIME`,
     `ALTER TABLE channels ADD COLUMN last_fail_at DATETIME`,
-    `ALTER TABLE channels ADD COLUMN circuit_open_until DATETIME`
+    `ALTER TABLE channels ADD COLUMN circuit_open_until DATETIME`,
+    // 卡密进价：财务对账计算毛利（售价 - 进价）；旧库补列默认 0，不影响既有数据
+    `ALTER TABLE redeem_codes ADD COLUMN cost DECIMAL(10, 2) DEFAULT 0`
   ];
   for (const sql of migrations) {
     try {

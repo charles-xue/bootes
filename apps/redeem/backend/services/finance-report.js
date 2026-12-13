@@ -3,6 +3,11 @@
 // 财务对账导出：把订单与统计聚合为可下载的 CSV。
 // 只读主 db（由调用方注入），不修改任何并行会话正在编辑的文件。
 
+// 兼容两种注入形态：测试中的裸 SQLite handle（有 prepare）与真实 db 模块（handle 在 .db 上）。
+function handle(db) {
+  return db && typeof db.prepare === 'function' ? db : db.db;
+}
+
 function csvCell(value) {
   const s = value == null ? '' : String(value);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -14,6 +19,7 @@ function toCsv(headers, rows) {
 
 /** Daily sales/recharge summary from the statistics table. */
 function dailySummary(db, days = 30) {
+  db = handle(db);
   const rows = db.prepare(`
     SELECT date, total_orders, success_orders, failed_orders, total_amount
     FROM statistics ORDER BY date DESC LIMIT ?
@@ -23,6 +29,7 @@ function dailySummary(db, days = 30) {
 
 /** Per-order ledger with code cost vs. delivered plan for reconciliation. */
 function orderLedger(db, limit = 500, status = null) {
+  db = handle(db);
   const params = [];
   let where = '';
   if (status) { where = 'WHERE o.status = ?'; params.push(status); }
@@ -67,6 +74,7 @@ function exportOrdersCsv(db, limit = 500, status = null) {
 
 /** Aggregate gross margin totals for an admin dashboard. */
 function summary(db) {
+  db = handle(db);
   const row = db.prepare(`
     SELECT COUNT(*) AS orders,
       SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed,

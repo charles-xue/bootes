@@ -225,7 +225,7 @@
         
         <div class="flex items-start gap-3 mb-6">
           <input type="checkbox" id="confirmCheck" class="mt-1 w-5 h-5 rounded bg-black/30 border-gray-600 text-green-500 focus:ring-green-500">
-          <label for="confirmCheck" class="text-sm text-gray-300">我已核对上方充值账号，确认无误并充值到该账号</label>
+          <label for="confirmCheck" class="text-sm text-gray-300">我已核对充值账号无误，并已阅读同意<a href="/legal.html" target="_blank" class="text-green-400 hover:text-green-300 underline">《用户协议》</a>与<a href="/legal.html" target="_blank" class="text-green-400 hover:text-green-300 underline">《隐私政策》</a></label>
         </div>
         
         <p id="submitError" class="text-red-400 text-sm mb-4 hidden"></p>
@@ -358,7 +358,7 @@
       }
       
       if (!confirmCheck) {
-        errorEl.textContent = '请确认已核对账号信息';
+        errorEl.textContent = '请先阅读并同意《用户协议》与《隐私政策》';
         errorEl.classList.remove('hidden');
         return;
       }

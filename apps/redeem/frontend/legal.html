@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用户协议与隐私政策 - 天鹰座</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0a0f1c; }
+    .glass { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+    .legal-body h3 { color: #4ade80; font-weight: 600; margin: 1.5rem 0 0.5rem; font-size: 1.05rem; }
+    .legal-body p, .legal-body li { color: #cbd5e1; line-height: 1.8; margin-bottom: 0.6rem; font-size: 0.92rem; }
+    .legal-body ul { padding-left: 1.4rem; }
+    .legal-body li { list-style: disc; }
+    .tab-btn.active { background: #22c55e; color: #000; }
+    .placeholder { color: #fbbf24; background: rgba(251,191,36,0.1); padding: 0 4px; border-radius: 4px; }
+  </style>
+</head>
+<body class="text-white min-h-screen">
+  <div class="max-w-4xl mx-auto px-4 py-10">
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-bold">天鹰座 · 法律条款</h1>
+      <a href="/" class="text-green-400 hover:text-green-300 text-sm">← 返回兑换首页</a>
+    </div>
+
+    <div class="glass rounded-2xl p-6 mb-6">
+      <p class="text-sm text-gray-400">
+        本页为<strong class="text-amber-400">条款模板</strong>，标注为
+        <span class="placeholder">{{占位符}}</span> 的内容须由运营方据实际情况填写并经法务审核后方可正式发布。
+        未填写完成前不应作为对用户的正式承诺。
+      </p>
+    </div>
+
+    <div class="flex gap-2 mb-6 flex-wrap">
+      <button class="tab-btn active px-4 py-2 rounded-xl glass text-sm" onclick="showTab('terms', this)">用户协议</button>
+      <button class="tab-btn px-4 py-2 rounded-xl glass text-sm" onclick="showTab('privacy', this)">隐私政策</button>
+      <button class="tab-btn px-4 py-2 rounded-xl glass text-sm" onclick="showTab('disclaimer', this)">免责声明</button>
+    </div>
+
+    <!-- 用户协议 -->
+    <section id="tab-terms" class="legal-body glass rounded-2xl p-6">
+      <h2 class="text-xl font-semibold mb-4">用户服务协议</h2>
+      <p class="text-sm text-gray-500 mb-4">更新日期：<span class="placeholder">{{发布日期}}</span>　生效日期：<span class="placeholder">{{生效日期}}</span></p>
+
+      <h3>一、服务说明</h3>
+      <p>本站为 AI 模型 API 服务的兑换与分发平台（以下简称"本服务"）。用户通过购买卡密、兑换余额或订阅套餐，获得调用相应 AI 模型 API 的额度。本服务为技术中介，不对上游模型服务的可用性、响应速度、内容准确性作保证。</p>
+
+      <h3>二、账号与身份</h3>
+      <ul>
+        <li>用户应使用真实、合法的信息注册账号，并对账号下的全部操作负责。</li>
+        <li>账号、密码、API 密钥（Key）仅限本人使用，不得转让、出租、共享给第三方。</li>
+        <li>发现账号被盗或密钥泄露，应立即通知运营方；因用户自身保管不当造成的损失由用户承担。</li>
+      </ul>
+
+      <h3>三、兑换、余额与退款</h3>
+      <ul>
+        <li>卡密一经成功兑换，对应额度即计入账户；兑换前请确认卡密与商品信息。</li>
+        <li>充值成功后，因上游服务不可用等原因导致无法使用的，用户可申请退回余额或按平台规则处理；余额不支持提现，除非<span class="placeholder">{{提现规则}}</span>另有约定。</li>
+        <li>因用户违反本协议被停用账号的，余额及额度不予退还。</li>
+        <li>价格、套餐内容、额度规则以页面实时展示为准，运营方有权调整并提前公告。</li>
+      </ul>
+
+      <h3>四、禁止行为</h3>
+      <ul>
+        <li>不得利用本服务生成、传播违反法律法规、侵害他人权益或危害国家安全的内容。</li>
+        <li>不得逆向、绕过、攻击本服务或上游服务的安全机制，不得进行批量养号、盗用他人账号或凭据。</li>
+        <li>不得将本服务转售、再分发或以任何形式用于商业牟利，除非获得运营方书面许可。</li>
+        <li>不得利用本服务从事<span class="placeholder">{{其他禁止用途}}</span>。</li>
+      </ul>
+
+      <h3>五、服务变更与终止</h3>
+      <p>运营方因系统维护、上游调整、政策变化等原因，可暂停或终止部分或全部服务，并尽可能提前公告。因不可抗力造成的服务中断，运营方不承担违约责任。</p>
+
+      <h3>六、争议解决</h3>
+      <p>本协议适用<span class="placeholder">{{适用法律地区}}</span>法律。发生争议时，双方应友好协商；协商不成的，提交<span class="placeholder">{{管辖法院/仲裁机构}}</span>解决。</p>
+
+      <h3>七、联系方式</h3>
+      <p>运营主体：<span class="placeholder">{{公司/主体名称}}</span>　联系方式：<span class="placeholder">{{邮箱/电话}}</span></p>
+    </section>
+
+    <!-- 隐私政策 -->
+    <section id="tab-privacy" class="legal-body glass rounded-2xl p-6 hidden">
+      <h2 class="text-xl font-semibold mb-4">隐私政策</h2>
+      <p class="text-sm text-gray-500 mb-4">更新日期：<span class="placeholder">{{发布日期}}</span></p>
+
+      <h3>一、我们收集的信息</h3>
+      <ul>
+        <li>注册与账号信息：用户名、邮箱、密码（加密存储）。</li>
+        <li>交易信息：订单、支付记录、卡密兑换记录、余额与流水。</li>
+        <li>使用信息：API 调用的模型、token 用量、时间、状态、IP 与日志。</li>
+        <li>技术信息：浏览器类型、设备信息、Cookie 或本地存储（用于保持登录态）。</li>
+      </ul>
+
+      <h3>二、信息的使用目的</h3>
+      <p>用于提供、维护和改进服务，完成交易与结算，进行安全审计与风控，履行法定义务，以及在获得同意后发送服务通知。</p>
+
+      <h3>三、信息共享与第三方</h3>
+      <ul>
+        <li><strong>支付服务：</strong>支付宝等支付渠道会处理您的支付信息，我们仅接收支付结果通知，不存储您的支付密码或完整银行卡信息。</li>
+        <li><strong>上游模型服务：</strong>为完成 API 调用，您的请求内容会被转发至所选的上游模型服务商，受其自身隐私政策约束。</li>
+        <li>除上述情形及法律法规要求外，我们不会向第三方出售或披露您的个人信息。</li>
+      </ul>
+
+      <h3>四、数据存储与安全</h3>
+      <p>数据存储在<span class="placeholder">{{存储地点/服务商}}</span>，采用加密、访问控制等措施保护。密钥类凭据以摘要或加密形式保存，不在页面回传明文。但互联网传输与存储无法保证绝对安全。</p>
+
+      <h3>五、您的权利</h3>
+      <ul>
+        <li>您可通过"用户中心"导出自己的数据（订单、密钥、用量等）。</li>
+        <li>您可申请注销账号；我们提供匿名化或删除两种方式。因财务与合规要求，交易与账务记录会依法保留。</li>
+        <li>如需更正、删除信息或撤回同意，请联系<span class="placeholder">{{隐私联系人邮箱}}</span>。</li>
+      </ul>
+
+      <h3>六、Cookie 与本地存储</h3>
+      <p>我们使用本地存储保存登录凭据（Token）以维持登录状态，不使用第三方广告追踪 Cookie。</p>
+
+      <h3>七、未成年人</h3>
+      <p>本服务不面向未满<span class="placeholder">{{年龄门槛}}</span>周岁的未成年人。若发现未成年人使用，我们将停止服务并删除相关信息。</p>
+
+      <h3>八、政策更新</h3>
+      <p>本政策可能更新，更新后在本页公布。重大变更将通过站内公告或邮件通知。</p>
+    </section>
+
+    <!-- 免责声明 -->
+    <section id="tab-disclaimer" class="legal-body glass rounded-2xl p-6 hidden">
+      <h2 class="text-xl font-semibold mb-4">免责声明与合规提示</h2>
+
+      <h3>一、模型内容免责</h3>
+      <p>本服务调用的 AI 模型由第三方提供，其生成内容可能存在错误、偏差或不当之处。我们对生成内容不作背书，用户应自行判断与核实，并遵守内容使用场景的法律法规。</p>
+
+      <h3>二、服务可用性</h3>
+      <p>因上游服务故障、网络、维护、政策调整等原因造成的中断、延迟或额度损失，我们将尽力协助处理，但不承担超出已支付费用范围的间接损失。</p>
+
+      <h3>三、订阅账号转发的风险提示</h3>
+      <div class="p-4 rounded-xl" style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);">
+        <p class="text-amber-300 font-semibold mb-2">重要提示</p>
+        <p>若本站提供基于 OAuth 授权的中转转发功能，该功能可能违反相关上游服务条款，存在账号被限制或封禁的风险。该功能默认关闭，仅在运营方明确启用且用户知悉风险后可用。使用前请务必了解并接受相关上游服务条款风险。</p>
+      </div>
+
+      <h3>四、资质与备案</h3>
+      <p>运营方依法持有<span class="placeholder">{{ICP备案号/增值电信业务许可证}}</span>等必要资质。涉及生成式人工智能服务的，已按<span class="placeholder">{{备案情况}}</span>履行相应备案或登记义务。用户不得将本服务用于未经许可的经营性活动。</p>
+
+      <h3>五、预付费与虚拟商品</h3>
+      <p>卡密、余额、订阅额度属于虚拟商品，一经兑换即视为消费完成。因用户个人原因（如重复购买、填错账号）造成的损失，原则上不予退款，具体按<span class="placeholder">{{退款规则}}</span>处理。</p>
+
+      <h3>六、最终解释</h3>
+      <p>本声明的最终解释权归运营方所有，但不得排除用户依法享有的权利。</p>
+    </section>
+
+    <p class="text-center text-gray-600 text-xs mt-8">
+      天鹰座 AI 服务中转站 · <a href="/" class="hover:text-gray-400">首页</a>
+    </p>
+  </div>
+
+  <script>
+    function showTab(name, btn) {
+      for (const n of ['terms', 'privacy', 'disclaimer']) {
+        document.getElementById('tab-' + n).classList.toggle('hidden', n !== name);
+      }
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

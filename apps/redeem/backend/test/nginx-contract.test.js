@@ -104,6 +104,7 @@ const CASES = [
   // 前端页面 / 静态资源
   ['/redeem/account.html', 'redeem'],
   ['/redeem/shoelace-enhance.js', 'redeem'],
+  ['/redeem/legal.html', 'redeem'],
   // 健康检查与发卡站
   ['/health', 'redeem'],
   ['/', 'shop'],

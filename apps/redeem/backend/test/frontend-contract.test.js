@@ -158,3 +158,39 @@ test('server.js 挂载提醒路由并定时扫描告警', () => {
   assert.match(server, /app\.use\('\/api\/reminders'/);
   assert.match(server, /reminders\.processAlerts\(/);
 });
+
+test('legal.html 存在且包含三类条款 Tab', () => {
+  const html = read('legal.html');
+  for (const id of ['tab-terms', 'tab-privacy', 'tab-disclaimer']) {
+    assert.ok(html.includes(`id="${id}"`), `legal.html 缺少 ${id}`);
+  }
+  assert.match(html, /showTab\('terms'/);
+  assert.match(html, /showTab\('privacy'/);
+  assert.match(html, /showTab\('disclaimer'/);
+});
+
+test('legal.html 含法务占位符提示与关键合规条款', () => {
+  const html = read('legal.html');
+  assert.match(html, /条款模板/);
+  assert.match(html, /占位符/);
+  // 用户协议关键条款
+  assert.match(html, /账号与身份/);
+  assert.match(html, /兑换、余额与退款/);
+  assert.match(html, /禁止行为/);
+  // 隐私政策关键条款
+  assert.match(html, /信息的使用目的/);
+  assert.match(html, /信息共享与第三方/);
+  assert.match(html, /您的权利/);
+  assert.match(html, /注销账号/);
+  // 免责声明的 ToS 风险与备案提示
+  assert.match(html, /订阅账号转发的风险提示/);
+  assert.match(html, /备案/);
+});
+
+test('主流程页面接入协议入口：首页导航、注册声明、兑换勾选', () => {
+  assert.match(read('index.html'), /href="\/legal\.html"/);
+  assert.match(read('login.html'), /href="\/legal\.html"/);
+  const submit = read('submit.html');
+  assert.match(submit, /href="\/legal\.html"/);
+  assert.match(submit, /请先阅读并同意《用户协议》与《隐私政策》/);
+});

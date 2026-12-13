@@ -31,9 +31,12 @@
 | **用户中心** | 我的订单、令牌凭据、One API 令牌完成后自动发放 | ✅ 已开发（需配 `ONEAPI_*`） |
 | **工单系统** | 售后工单、客服沟通（独角数卡内置） | ✅ 内置 |
 | **API中转** | 多渠道LLM聚合、负载均衡、额度管理 | ✅ One API（上游） |
-| **运维分析** | 按日趋势/商品分布/通道健康、订单审计、僵尸单回收 | ✅ 已开发（竞品借鉴） |
+| **运维分析** | 按日趋势/商品分布/通道健康、订单审计、僵尸单回收、卡密库存/CSV 导出 | ✅ 已开发（竞品借鉴） |
+| **商务运营** | 套餐模板、钱包余额、订阅、邀请返佣、优惠券、通知 | ✅ 已开发（见 `apps/redeem/README.md`） |
+| **成本闭环** | One API 用量自动回拉 → 成本账本 → 毛利看板 + 财务对账 CSV | ✅ 已开发 |
+| **令牌续费** | 对已发放令牌叠加额度/延长时长/覆盖，失败自动退卡 | ✅ 已开发（需配 `ONEAPI_*`） |
 
-> **竞品借鉴**：`vendor/` 下有 4 份同类项目参考档案（one-api / new-api / one-hub / sub2api，含许可与借鉴点），见 `vendor/README.md`。兑换系统的分析看板、通道熔断、幂等提交、僵尸单回收即源于此。
+> **竞品借鉴（忒修斯式迭代）**：`vendor/` 下有 6 份同类项目源码+参考档案（one-api / new-api / one-hub / sub2api / sub2api-relay / newapi-subscription-redeemer，含许可与借鉴点），见 `vendor/README.md`。兑换系统的分析看板、通道熔断、幂等提交、僵尸单回收、套餐模板、邀请裂变、用量审计、卡密库存即源于此。**只借鉴业务模型，不复制代码**（注意 AGPL/LGPL/无 LICENSE 义务）。
 
 > **实现边界**：兑换系统本身已完整可用，但*真实充值*依赖你在后台配置通道——默认只有 `mock` 通道（确定性成功/失败，不调用任何外部服务），用于本地验证下单→退卡→重试流程。要真正发货，需新增 `http` 或 `oneapi` 通道并指向你的供应商 API（配置字段见 `apps/redeem/README.md`）。未配置真实通道前，请勿把它当成可直接营业的系统。
 
@@ -41,7 +44,7 @@
 
 - **自动发令牌**：配置 `ONEAPI_*` 环境变量后，订单一旦进入 `completed`，系统自动调用 One API 管理接口 `POST /api/token/` 创建 API Key，并把令牌写入独立的 `credentials.db`（不碰主库）。未配置时静默跳过，充值流程不受影响。
 - **两种认证**：推荐直接配 `ONEAPI_SESSION_COOKIE`（管理员会话），或配 `ONEAPI_ADMIN_USER/PASSWORD` 让服务自动登录；密钥只来自环境变量，不入库、不经公开接口透传。
-- **用户中心** (`/account`)：登录后查看自己的订单与已发放令牌（按 user_id / email 过滤，防越权）。API：`GET /api/account/me`、`GET /api/account/credentials/:orderId`。
+- **用户中心** (`/account`)：登录后查看自己的订单与已发放令牌。**归属只认 `user_id`**（服务端下单时从登录态绑定）；充值目标邮箱由用户自填、注册不验所有权，用它做归属会让攻击者抢注邮箱读取他人 API Key，故已移除。API：`GET /api/account/me`、`GET /api/account/credentials/:orderId`。
 - **管理员补发** (`POST /api/account/oneapi/issue/:orderId`)：对已完成订单手动补发令牌；`GET /api/account/oneapi/status` 查看配置与发放数。
 - 发放失败会记入凭据库 `status=failed` + 原因，便于对账；同一订单重复发放覆盖而非重复入库。
 
@@ -111,13 +114,13 @@ bootes/
 │           ├── db.js
 │           └── routes/
 │
-├── vendor/                # 上游第三方源码（只读，与 Polaris vendor 同义）
-│   └── one-api/           # LLM API 中转站（justsong/one-api）
-│       ├── Dockerfile
-│       ├── docker-compose.yml
-│       └── ...
+├── vendor/                # 上游/竞品源码（只读，与 Polaris vendor 同义）
+│   ├── one-api/           # 实际部署的中转底座（justsong/one-api）
+│   ├── new-api/  one-hub/  sub2api/          # 中转竞品源码 + REFERENCE.md
+│   └── sub2api-relay/  newapi-subscription-redeemer/  # 业务同构竞品 + REFERENCE.md
 │
 ├── data/                  # 运行时数据（git 忽略）
+│   ├── redeem.db / credentials.db / business.db / commerce.db / usage.db / usage-sync.db
 ├── packages/              # 可复用库占位
 ├── scripts/               # 启动/运维脚本
 └── docs/                  # 设计文档

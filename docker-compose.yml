@@ -50,7 +50,11 @@ services:
       - ONEAPI_BASE_URL=${ONEAPI_BASE_URL:-http://one-api}
       - ONEAPI_ADMIN_USER=${ONEAPI_ADMIN_USER:-root}
       - ONEAPI_ADMIN_PASSWORD=${ONEAPI_ADMIN_PASSWORD:-}
+      - ONEAPI_SESSION_COOKIE=${ONEAPI_SESSION_COOKIE:-}
       - ONEAPI_DEFAULT_QUOTA=${ONEAPI_DEFAULT_QUOTA:-0}
+      - USAGE_SYNC_MINUTES=${USAGE_SYNC_MINUTES:-10}
+      - COST_PER_QUOTA_CENTS=${COST_PER_QUOTA_CENTS:-0.002}
+      - REFERRAL_REWARD_CENTS=${REFERRAL_REWARD_CENTS:-100}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

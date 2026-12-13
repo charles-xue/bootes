@@ -73,6 +73,25 @@ node server.js
 | ONEAPI_SESSION_COOKIE | 可选的固定会话 Cookie（避免每次登录） | 无 |
 | ONEAPI_DEFAULT_QUOTA | 自动发放令牌的默认额度 | 0 |
 | ONEAPI_TIMEOUT_MS | 调用 One API 的超时（毫秒） | 8000 |
+| COMMERCE_DB_PATH | 商务域数据库路径（订阅/钱包/邀请/用量） | ./data/commerce.db |
+| REFERRAL_REWARD_CENTS | 一级邀请返佣（分/笔） | 100 |
+| TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID | Telegram 通知渠道（未配置则该渠道标记发送失败） | 无 |
+| NOTIFY_EMAIL_WEBHOOK | 邮件通知 webhook（POST JSON: to/subject/text） | 无 |
+
+## 商务域（订阅 / 钱包 / 邀请 / 毛利）
+
+独立的 `commerce.db`，不改 `redeem.db` 表结构。金额一律用「分」整数，钱包余额 = 流水求和，所有资金操作带唯一 `ref_id` 幂等。
+
+- **套餐订阅**：管理员建套餐（额度包 / N 天订阅），用户用余额兑换，支持优惠券（首单立减 / 百分比）与分组折扣；到期扫描自动置 `expired`。
+- **余额钱包**：失败/退卡订单可申请「退到余额」，此时卡密被标记 `credited` 不可再用，**杜绝既退钱又留卡的双重得利**；管理员可按唯一 refId 调整余额。
+- **一级邀请返佣**：邀请码注册绑定，订单完成时给邀请人返佣（仅一级，符合合规）；重复结算由唯一约束兜底。
+- **毛利看板**：收入取订单金额、成本取用量上报（`POST /api/commerce-admin/usage`），按日期对齐算毛利。
+- **通知队列**：订单成功/失败、退款、订阅开通/到期、返佣入队，每分钟 flush；渠道支持 `log`（默认）/ `telegram` / `email` webhook。
+
+用户侧接口（均需登录）：`/api/commerce/overview`、`/plans`、`/subscribe`、`/wallet`、`/refund-to-balance`、`/invite/bind`、`/referrals`、`/coupon/preview`、`/usage`、`/notifications`。
+管理侧接口（需管理员）：`/api/commerce-admin/margins`、`/plans`、`/groups`、`/coupons`、`/wallet/adjust`、`/usage`、`/notifications/flush`、`/refunds`。
+
+> 注意：默认套餐是「余额充值券」，需要用管理员接口 `/api/commerce-admin/wallet/adjust` 先给用户充余额才能兑换。真实支付通道（支付宝/微信/Stripe）尚未接入，当前为余额内核闭环。
 
 ## 充值通道
 

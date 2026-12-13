@@ -12,6 +12,7 @@
     .btn:hover { background: #16a34a; }
   </style>
   <link rel="stylesheet" href="/visual-polish.css"> <!-- 公共视觉精修层，删此行即回滚 -->
+  <script src="/shoelace-enhance.js"></script> <!-- 组件库渐进增强，删此行即回滚 -->
 </head>
 <body class="text-white">
   <div class="max-w-4xl mx-auto p-6">
@@ -120,6 +121,38 @@
         <div id="usageDetailList" class="space-y-1"></div>
         <div id="usagePaging" class="flex gap-2 items-center mt-3 text-sm text-gray-400"></div>
       </div>
+
+      <h2 class="text-xl font-semibold mb-3 mt-8">额度提醒</h2>
+      <div class="glass rounded-xl p-5">
+        <p class="text-sm text-gray-400 mb-4">令牌额度见底时主动提醒你续费，避免服务中断。每种告警只提醒一次，额度恢复后自动重置。</p>
+        <div class="flex flex-wrap gap-4 items-end mb-4">
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" id="reminderEnabled" class="w-4 h-4">
+            开启提醒
+          </label>
+          <label class="text-sm">阈值
+            <select id="reminderThreshold" class="bg-slate-800 rounded-lg px-3 py-2 text-sm ml-1">
+              <option value="0.1">剩余 10%</option>
+              <option value="0.2">剩余 20%</option>
+              <option value="0.3">剩余 30%</option>
+              <option value="0.5">剩余 50%</option>
+            </select>
+          </label>
+          <label class="text-sm">渠道
+            <select id="reminderChannel" class="bg-slate-800 rounded-lg px-3 py-2 text-sm ml-1" onchange="toggleRecipient()">
+              <option value="log">站内通知</option>
+              <option value="telegram">Telegram</option>
+              <option value="email">邮件</option>
+            </select>
+          </label>
+          <label class="text-sm" id="reminderRecipientLabel" style="display:none;">接收地址
+            <input id="reminderRecipient" placeholder="chat_id 或邮箱" class="bg-slate-800 rounded-lg px-3 py-2 text-sm ml-1" style="width:180px">
+          </label>
+          <button onclick="saveReminderPrefs()" class="px-4 py-2 rounded-lg text-sm">保存设置</button>
+        </div>
+        <div class="text-sm font-medium mb-2">最近提醒</div>
+        <div id="reminderHistory" class="space-y-1 text-sm text-gray-400">加载中...</div>
+      </div>
     </div>
   </div>
 
@@ -148,6 +181,7 @@
         // 商务概览 / 套餐 / 流水 / 邀请
         loadCommerce(data.orders);
         loadUsageDetail(1);
+        loadReminderPrefs();
 
         const credList = document.getElementById('credList');
         credList.innerHTML = '';
@@ -452,6 +486,53 @@
       } catch (e) { alert('请求失败：' + e.message); }
     }
 
+    // ===== 额度提醒 =====
+    const REMINDER_LABELS = { low_quota: '额度偏低', exhausted: '额度耗尽' };
+    function toggleRecipient() {
+      const ch = document.getElementById('reminderChannel').value;
+      document.getElementById('reminderRecipientLabel').style.display = (ch === 'log') ? 'none' : '';
+    }
+    async function loadReminderPrefs() {
+      try {
+        const [prefRes, histRes] = await Promise.all([
+          fetch('/api/reminders/prefs', { headers: { Authorization: 'Bearer ' + token } }),
+          fetch('/api/reminders/history', { headers: { Authorization: 'Bearer ' + token } })
+        ]);
+        const pref = (await prefRes.json()).data || {};
+        const history = (await histRes.json()).data || [];
+        document.getElementById('reminderEnabled').checked = !!pref.enabled;
+        document.getElementById('reminderThreshold').value = String(pref.threshold ?? 0.2);
+        document.getElementById('reminderChannel').value = pref.channel || 'log';
+        document.getElementById('reminderRecipient').value = pref.recipient || '';
+        toggleRecipient();
+        const hist = document.getElementById('reminderHistory');
+        if (!history.length) { hist.textContent = '暂无提醒记录'; return; }
+        hist.innerHTML = history.slice(0, 8).map(h => {
+          const dt = h.notified_at ? String(h.notified_at).replace('T', ' ').slice(0, 16) : '';
+          return `<div class="flex justify-between"><span>${esc(REMINDER_LABELS[h.kind] || h.kind)}</span><span class="text-gray-500">${esc(dt)}</span></div>`;
+        }).join('');
+      } catch (e) { document.getElementById('reminderHistory').textContent = '加载失败'; }
+    }
+    async function saveReminderPrefs() {
+      const btn = event.target;
+      const body = {
+        enabled: document.getElementById('reminderEnabled').checked,
+        threshold: Number(document.getElementById('reminderThreshold').value),
+        channel: document.getElementById('reminderChannel').value,
+        recipient: document.getElementById('reminderRecipient').value.trim() || null
+      };
+      try {
+        const res = await fetch('/api/reminders/prefs', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) { btn.textContent = '保存失败'; setTimeout(() => btn.textContent = '保存设置', 1500); return; }
+        btn.textContent = '已保存 ✓';
+        setTimeout(() => btn.textContent = '保存设置', 1500);
+      } catch (e) { btn.textContent = '保存失败'; setTimeout(() => btn.textContent = '保存设置', 1500); }
+    }
+
     // ===== 用量明细 =====
     let usagePage = 1;
     async function loadUsageDetail(page) {
@@ -598,5 +679,8 @@
 
     load();
   </script>
+    <!-- 外观自定义工具包：右下角面板可选背景与鼠标动效，删这两行即回滚 -->
+    <script>window.__APPEARANCE__={key:'bootes',name:'天鹰座·账户',accent:'#22c55e',accent2:'#38bdf8',mode:'dark',transparentSelectors:['body']};</script>
+    <script src="/appearance-kit.js"></script>
 </body>
 </html>

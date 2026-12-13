@@ -140,3 +140,21 @@ test('后台可配置邀请折扣', () => {
   assert.match(html, /inviteDiscountPercent/);
   assert.match(html, /invite_enabled:/);
 });
+
+test('用户中心提供额度提醒设置面板并调用提醒接口', () => {
+  const html = read('account.html');
+  assert.match(html, /function loadReminderPrefs/);
+  assert.match(html, /function saveReminderPrefs/);
+  assert.match(html, /function toggleRecipient/);
+  assert.match(html, /fetch\('\/api\/reminders\/prefs'/);
+  assert.match(html, /fetch\('\/api\/reminders\/history'/);
+  assert.match(html, /id="reminderEnabled"/);
+  assert.match(html, /id="reminderThreshold"/);
+  assert.match(html, /id="reminderChannel"/);
+});
+
+test('server.js 挂载提醒路由并定时扫描告警', () => {
+  const server = fs.readFileSync(SERVER, 'utf8');
+  assert.match(server, /app\.use\('\/api\/reminders'/);
+  assert.match(server, /reminders\.processAlerts\(/);
+});

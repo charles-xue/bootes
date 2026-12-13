@@ -25,7 +25,10 @@ const createInventoryRouter = require('./routes/inventory');
 const createSubkeyRouter = require('./routes/subkeys');
 const createUsageDetailRouter = require('./routes/usage-detail');
 const createWorkspaceRouter = require('./routes/workspaces');
+const createReminderRouter = require('./routes/reminders');
 const business = require('./services/business-store');
+const reminders = require('./services/reminder-store');
+const usageLedger = require('./services/usage-ledger');
 const subkeys = require('./services/subkey-store');
 const credentials = require('./services/credential-store');
 const oneapi = require('./services/oneapi-client');
@@ -61,6 +64,13 @@ setInterval(() => {
     if (n) console.log(`[commerce] ${n} 个订阅到期`);
   } catch (error) {
     console.error('[commerce] 订阅过期扫描失败:', error.message);
+  }
+  // 额度提醒：把低额度/耗尽告警触达用户（一次性闩锁去重），再统一 flush 通知队列
+  try {
+    const r = reminders.processAlerts({ usageLedger, cdb: cdbForInvite, notifier });
+    if (r.notified) console.log(`[reminder] 已触达 ${r.notified} 条额度告警`);
+  } catch (error) {
+    console.error('[reminder] 告警扫描失败:', error.message);
   }
   notifier.processNotifications().catch((error) =>
     console.error('[notify] 队列处理失败:', error.message)
@@ -125,6 +135,7 @@ app.use('/api/business', createBusinessRouter({ db, business, requireAuth, requi
 app.use('/api/inventory', createInventoryRouter({ db, requireAuth, requireAdmin }));
 app.use('/api/subkeys', createSubkeyRouter({ db, requireAuth, oneapi, credentials, subkeys }));
 app.use('/api/usage-detail', createUsageDetailRouter({ requireAuth, usageSync }));
+app.use('/api/reminders', createReminderRouter({ requireAuth, requireAdmin, reminders, usageLedger, cdb: cdbForInvite, notifier }));
 app.use('/api/workspaces', createWorkspaceRouter({ requireAuth, requireAdmin }));
 wireAutoIssue(db);
 

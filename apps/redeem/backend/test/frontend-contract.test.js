@@ -57,3 +57,33 @@ test('首页提供到用户中心与后台的导航入口', () => {
   assert.match(html, /href="\/admin"/);
   assert.match(html, /function logout/);
 });
+
+// ===== 运营展示 + 续费 + 用量同步：后端能力必须被前端真正调用 =====
+test('首页读取站点配置与公开套餐目录', () => {
+  const html = read('index.html');
+  assert.match(html, /fetch\('\/api\/business\/site'\)/);
+  assert.match(html, /fetch\('\/api\/business\/plans'\)/);
+  assert.match(html, /id="planCatalog"/);
+});
+
+test('用户中心提供令牌续费入口并调用续费接口', () => {
+  const html = read('account.html');
+  assert.match(html, /function toggleRecharge/);
+  assert.match(html, /function doRecharge/);
+  assert.match(html, /fetch\('\/api\/business\/recharge'/);
+  assert.match(html, /data-recharge-mode/);
+});
+
+test('管理后台提供站点配置、展示套餐与用量同步入口', () => {
+  const html = read('admin.html');
+  assert.match(html, /fetch\('\/api\/business\/admin\/site'/);
+  assert.match(html, /fetch\('\/api\/business\/admin\/plans'/);
+  assert.match(html, /function pullUsage/);
+  assert.match(html, /fetch\('\/api\/finance\/usage\/pull'/);
+});
+
+test('server.js 挂载业务路由与用量定时同步', () => {
+  const server = fs.readFileSync(SERVER, 'utf8');
+  assert.match(server, /app\.use\('\/api\/business'/);
+  assert.match(server, /usageSync\.syncUsage\(db\)/);
+});

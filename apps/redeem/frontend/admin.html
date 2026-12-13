@@ -303,7 +303,11 @@
     <!-- Commerce Tab -->
     <div id="tab-commerce" style="display: none;">
       <div class="card">
-        <div class="card-title">毛利看板（收入 = 订单，成本 = 用量上报）</div>
+        <div class="card-title">毛利看板（收入 = 订单，成本 = One API 用量）</div>
+        <div style="margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button onclick="pullUsage()">从 One API 同步用量</button>
+          <span class="text-xs" style="color:#9ca3af">系统每 10 分钟自动同步；此处可手动触发立即对账。</span>
+        </div>
         <table>
           <thead><tr><th>日期</th><th>订单</th><th>成功</th><th>收入</th><th>成本</th><th>毛利</th><th>请求/token</th></tr></thead>
           <tbody id="marginTable"><tr><td colspan="7" class="loading">加载中...</td></tr></tbody>
@@ -523,6 +527,16 @@
       } catch (e) {
         console.error('商务运营加载失败', e);
       }
+    }
+
+    async function pullUsage() {
+      try {
+        const res = await fetch('/api/finance/usage/pull', { method: 'POST', headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) return alert('同步失败：' + (data.error || res.status));
+        alert(`同步完成：拉取 ${data.data.pulled} 条，新增 ${data.data.ingested} 条，成本 ${data.data.costCents} 分`);
+        loadCommerce();
+      } catch (e) { alert('请求失败：' + e.message); }
     }
 
     async function addPlan() {

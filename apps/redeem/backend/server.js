@@ -7,16 +7,24 @@ const redeemRoutes = require('./routes/redeem');
 const adminRoutes = require('./routes/admin');
 const channelRoutes = require('./routes/channel');
 const authRoutes = require('./routes/auth');
-const { initDatabase } = require('./db');
+const db = require('./db');
 
 const app = express();
 
-// Initialize database
-initDatabase();
+// Initialize database + 引导创建管理员（由环境变量提供，幂等）
+db.initDatabase();
+db.ensureBootstrapAdmin();
 const PORT = process.env.PORT || 3000;
 
-// Middleware
-app.use(cors());
+// Middleware —— CORS 白名单：默认仅同源，可通过 ALLOWED_ORIGINS 逗号分隔放行
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    callback(new Error('CORS: 来源未被允许'));
+  }
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, '../frontend')));

@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { rateLimit } = require('../middleware/rateLimit');
+
+// 登录/注册限流，抵御撞库
+const authLimiter = rateLimit({ windowMs: 60_000, max: 10, key: 'auth' });
 
 // 认证中间件
 function requireAuth(req, res, next) {
@@ -39,7 +43,7 @@ function requireAdmin(req, res, next) {
 }
 
 // 注册
-router.post('/register', (req, res) => {
+router.post('/register', authLimiter, (req, res) => {
   try {
     const { username, email, password } = req.body;
 
@@ -81,7 +85,7 @@ router.post('/register', (req, res) => {
 });
 
 // 登录
-router.post('/login', (req, res) => {
+router.post('/login', authLimiter, (req, res) => {
   try {
     const { identifier, password } = req.body;
 

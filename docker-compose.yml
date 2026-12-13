@@ -8,14 +8,14 @@ services:
     image: assimon/dujiaoka:2.0.4
     container_name: ai-shop
     restart: unless-stopped
-    ports:
-      - "8080:80"
+    expose:
+      - "80"
     environment:
       - DB_HOST=db
       - DB_PORT=3306
       - DB_DATABASE=dujiaoka
       - DB_USERNAME=root
-      - DB_PASSWORD=${DB_PASSWORD:-dujiaoka2024}
+      - DB_PASSWORD=${DB_PASSWORD:?请先在 .env 设置 DB_PASSWORD}
       - DB_PREFIX=du_
     volumes:
       - ./shop/uploads:/var/www/html/public/uploads
@@ -29,17 +29,22 @@ services:
   # ============================================
   redeem:
     build:
-      context: ./redeem-system
+      context: ./apps/redeem
       dockerfile: Dockerfile
     container_name: ai-redeem
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     environment:
       - PORT=3000
       - DB_TYPE=sqlite
       - DB_PATH=/app/data/redeem.db
-      - SESSION_SECRET=${SESSION_SECRET:-change-this-secret-key}
+      - SESSION_SECRET=${SESSION_SECRET:?请先在 .env 设置 SESSION_SECRET}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     volumes:
       - ./redeem-data:/app/data
     networks:
@@ -52,8 +57,8 @@ services:
     image: justsong/one-api:latest
     container_name: ai-one-api
     restart: unless-stopped
-    ports:
-      - "3001:3000"
+    expose:
+      - "3000"
     environment:
       - TZ=Asia/Shanghai
     volumes:
@@ -68,11 +73,16 @@ services:
     image: mysql:8.0
     container_name: ai-db
     restart: unless-stopped
-    ports:
-      - "3306:3306"
+    expose:
+      - "3306"
     environment:
-      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:-dujiaoka2024}
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:?请先在 .env 设置 DB_PASSWORD}
       - MYSQL_DATABASE=dujiaoka
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     volumes:
       - ./mysql-data:/var/lib/mysql
     networks:

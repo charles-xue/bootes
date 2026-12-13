@@ -13,8 +13,8 @@ data/
 node_modules/
 dist/
 
-# Go
-one-api/bin/
+# Go (upstream one-api source, now vendored)
+vendor/one-api/bin/
 
 # IDE / OS
 .vscode/
@@ -22,3 +22,6 @@ one-api/bin/
 .DS_Store
 ._*
 .git.bak-nested/
+
+# WorkBuddy workspace state
+.workbuddy/

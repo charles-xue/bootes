@@ -64,6 +64,35 @@ node server.js
 - [ ] Claude Pro（需接入 Anthropic API）
 - [ ] Gemini Advanced（需接入 Google API）
 
+### 已实现的通道适配器
+
+后台「充值通道」里新增通道时，type 选 `mock`、`http` 或 `oneapi`，config 填 JSON：
+
+```json
+{
+  "url": "https://upstream.example.com/recharge",
+  "method": "POST",
+  "headers": { "Content-Type": "application/json" },
+  "apiKeyHeader": "X-Api-Key",
+  "apiKey": "上游密钥",
+  "body": "{\"orderId\":\"{{orderId}}\",\"email\":\"{{email}}\",\"plan\":\"{{plan}}\",\"session\":\"{{session}}\"}",
+  "successField": "ok",
+  "timeoutMs": 8000
+}
+```
+
+- `mock`：不调用上游，用于本地联调；配置 `{"mock_success": false}` 可强制失败以验证退卡与重试。
+- `http` / `oneapi`：按上面配置发真实 HTTP 请求；`{{orderId}} / {{email}} / {{plan}} / {{session}} / {{code}}` 会按 JSON 上下文安全插值。
+- 可用 `accountUrl` + `accountHeaders` 配置真实的账号查询接口；未配置时 `/api/redeem/check-account` 会返回 `mock: true`。
+
+### 兑换闭环
+
+1. `/api/redeem/submit` 在 `BEGIN IMMEDIATE` 事务里原子领取卡密并建单，杜绝并发复用。
+2. 立即调用所选充值通道；成功 → `completed`，失败 → `failed` 并在同一事务退卡为 `refunded`。
+3. 失败订单可用 `POST /api/redeem/retry/:orderId`（需登录）重新领取卡密并重试；管理员也可走 `/api/channel/process/:orderId` 手工重放。
+
+运行测试：`cd backend && npm test`。
+
 ## 目录结构说明
 
 - `frontend/` - 用户可见的网页界面

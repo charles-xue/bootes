@@ -75,30 +75,39 @@ docker-compose up -d
 ## 目录结构
 
 ```
-ai-service/
+bootes/
 ├── docker-compose.yml     # 容器编排（5个服务）
 ├── nginx.conf             # Nginx 配置
 ├── .env.example           # 环境变量模板
 ├── README.md              # 本文档
 │
-├── one-api/               # LLM API 中转站
-│   ├── Dockerfile
-│   ├── docker-compose.yml
-│   └── ...
+├── apps/                  # 自研可运行应用
+│   └── redeem/            # 兑换系统（我们开发的）
+│       ├── Dockerfile
+│       ├── docker-compose.yml
+│       ├── frontend/      # 前端页面（Tailwind CSS）
+│       │   ├── index.html     # 首页（卡密验证）
+│       │   ├── submit.html    # 提交凭证
+│       │   ├── result.html    # 结果展示
+│       │   └── admin.html     # 管理后台
+│       └── backend/       # 后端 API
+│           ├── server.js
+│           ├── db.js
+│           └── routes/
 │
-└── redeem-system/         # 兑换系统（我们开发的）
-    ├── Dockerfile
-    ├── docker-compose.yml
-    ├── frontend/          # 前端页面（Tailwind CSS）
-    │   ├── index.html     # 首页（卡密验证）
-    │   ├── submit.html    # 提交凭证
-    │   ├── result.html    # 结果展示
-    │   └── admin.html     # 管理后台
-    └── backend/           # 后端 API
-        ├── server.js
-        ├── db.js
-        └── routes/
+├── vendor/                # 上游第三方源码（只读，与 Polaris vendor 同义）
+│   └── one-api/           # LLM API 中转站（justsong/one-api）
+│       ├── Dockerfile
+│       ├── docker-compose.yml
+│       └── ...
+│
+├── data/                  # 运行时数据（git 忽略）
+├── packages/              # 可复用库占位
+├── scripts/               # 启动/运维脚本
+└── docs/                  # 设计文档
 ```
+
+> 目录按 Polaris 同款 Monorepo 组织：自研服务放 `apps/`，第三方上游放 `vendor/`。Docker 内部靠服务名（`shop`/`redeem`/`one-api`）互访，改目录不影响编排。
 
 ## 二次开发指南
 
@@ -106,7 +115,7 @@ ai-service/
 
 ```bash
 # 进入兑换系统目录
-cd redeem-system
+cd apps/redeem
 
 # 开发模式（热重载）
 cd backend
@@ -120,7 +129,7 @@ npm run dev
 
 ### 自定义充值通道
 
-编辑 `redeem-system/backend/routes/channel.js`：
+编辑 `apps/redeem/backend/routes/channel.js`：
 
 ```javascript
 // 示例：添加自定义充值通道

@@ -145,4 +145,46 @@ async function updateToken({ id, name, remainQuota, expiredTime, unlimitedQuota,
   };
 }
 
-module.exports = { isConfigured, configFromEnv, login, createToken, updateToken, fetchJson };
+// 查询消费日志：GET /api/log/?type=2&start_timestamp=&end_timestamp=&p=0
+// type=2 是 LogTypeConsume（见 vendor/one-api/model/log.go）。管理员会话可读全量。
+async function getLogs({ type = 2, startTimestamp = 0, endTimestamp = 0, page = 0, tokenName = '' } = {}) {
+  const cfg = configFromEnv();
+  if (!cfg.baseUrl) throw new Error('ONEAPI_BASE_URL 未配置');
+  if (!cfg.sessionCookie && !cfg.password) {
+    throw new Error('ONEAPI_SESSION_COOKIE 或 ONEAPI_ADMIN_PASSWORD 未配置');
+  }
+  let session = cfg.sessionCookie;
+  if (!session) session = await login(cfg);
+  const cookie = cookieHeader(cfg, session);
+  if (!cookie) throw new Error('无法获取 One API 管理员会话');
+
+  const params = new URLSearchParams({
+    type: String(type),
+    start_timestamp: String(startTimestamp),
+    end_timestamp: String(endTimestamp),
+    p: String(page),
+  });
+  if (tokenName) params.set('token_name', tokenName);
+  const { payload } = await fetchJson(`${cfg.baseUrl}/api/log/?${params}`, {
+    headers: { Cookie: cookie },
+  });
+  if (!payload.success) throw new Error(`One API 查询日志失败: ${payload.message || '未知错误'}`);
+  return Array.isArray(payload.data) ? payload.data : [];
+}
+
+// 查询令牌列表：GET /api/token/，用于把 token_id -> token_name 映射回订单。
+async function listTokens() {
+  const cfg = configFromEnv();
+  if (!cfg.baseUrl) throw new Error('ONEAPI_BASE_URL 未配置');
+  let session = cfg.sessionCookie;
+  if (!session && cfg.password) session = await login(cfg);
+  const cookie = cookieHeader(cfg, session);
+  if (!cookie) throw new Error('无法获取 One API 管理员会话');
+  const { payload } = await fetchJson(`${cfg.baseUrl}/api/token/`, { headers: { Cookie: cookie } });
+  if (!payload.success) throw new Error(`One API 查询令牌失败: ${payload.message || '未知错误'}`);
+  return Array.isArray(payload.data) ? payload.data : [];
+}
+
+module.exports = {
+  isConfigured, configFromEnv, login, createToken, updateToken, getLogs, listTokens, fetchJson,
+};

@@ -75,5 +75,17 @@ module.exports = function createFinanceRouter({ db, requireAuth, requireAdmin })
     res.send(csv);
   });
 
+  // 从 One API 自动回拉消费日志 -> 成本账本（管理员手动触发，另有定时任务）
+  router.post('/usage/pull', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const usageSync = require('../services/usage-sync');
+      const result = await usageSync.syncUsage(db);
+      if (result.error) return res.status(503).json({ error: result.error });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(502).json({ error: error.message });
+    }
+  });
+
   return router;
 };

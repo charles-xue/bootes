@@ -52,6 +52,14 @@ setInterval(() => {
     console.error('[notify] 队列处理失败:', error.message)
   );
 }, 60_000).unref();
+// 用量自动回拉：每 10 分钟从 One API 拉取消费日志进成本账本（闭环毛利看板）
+const usageSync = require('./services/usage-sync');
+const USAGE_SYNC_MIN = Number(process.env.USAGE_SYNC_MINUTES) || 10;
+setInterval(() => {
+  usageSync.syncUsage(db).then((r) => {
+    if (r.ingested) console.log(`[usage-sync] 回拉 ${r.ingested} 条用量，成本 ${r.costCents} 分`);
+  }).catch((error) => console.error('[usage-sync] 回拉失败:', error.message));
+}, USAGE_SYNC_MIN * 60_000).unref();
 const PORT = process.env.PORT || 3000;
 
 // Middleware —— CORS 白名单：默认仅同源，可通过 ALLOWED_ORIGINS 逗号分隔放行

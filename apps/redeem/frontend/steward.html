@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bootes 数据治理</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 1040px; color: #e6e6e6; background: #0d1117; }
+    h1 { font-size: 1.4rem; color: #00d97e; }
+    .card { border: 1px solid #2a3441; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #111823; }
+    .card h3 { margin-top: 0; font-size: 1.05rem; }
+    input, button, select, textarea { padding: .4rem .6rem; margin: .2rem; font-family: inherit; background: #0d1117; color: #e6e6e6; border: 1px solid #2a3441; border-radius: 4px; }
+    button { background: #00d97e; color: #06231a; border: 0; cursor: pointer; font-weight: 600; }
+    textarea { width: 100%; box-sizing: border-box; }
+    .out { background: #090d13; border-radius: 4px; padding: .6rem; min-height: 2rem; font-family: monospace; white-space: pre-wrap; max-height: 320px; overflow: auto; margin-top: 1rem; }
+    .tag { font-size: .78rem; color: #889; }
+    a { color: #00d97e; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>数据治理 <span class="tag">备份恢复 · 渠道对账 · 用户导出注销 · 配置回滚</span></h1>
+  <p><a href="/admin">← 返回管理后台</a></p>
+  <p class="tag">需登录；标「管理员」的端点需 admin 权限。令牌随请求以 Bearer 发送。</p>
+
+  <div class="card">
+    <label>访问令牌 <input id="token" type="password" placeholder="Bearer token" style="width:24rem" /></label>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>① 备份清单与恢复计划 <span class="tag">管理员</span></h3>
+      <textarea id="tables" rows="3">[{"name":"users","rows":100},{"name":"orders","rows":500}]</textarea>
+      <button onclick="backup()">生成清单+恢复计划</button>
+    </div>
+
+    <div class="card">
+      <h3>② 渠道对账导出 <span class="tag">管理员</span></h3>
+      <textarea id="orders" rows="3">[{"channel":"wechat","revenue":1000,"cost":600},{"channel":"alipay","revenue":800,"cost":700}]</textarea>
+      <button onclick="call('POST','/api/steward/reconciliation',{orders:JSON.parse(val('orders'))})">对账</button>
+    </div>
+
+    <div class="card">
+      <h3>③ 用户数据导出与注销</h3>
+      <input id="userId" value="u1" placeholder="userId" />
+      <textarea id="collections" rows="3">{"users":[{"userId":"u1","name":"A"},{"userId":"u2","name":"B"}],"tokens":[{"user_id":"u1","key":"k1"}]}</textarea>
+      <button onclick="call('POST','/api/steward/user/export',{userId:val('userId'),collections:JSON.parse(val('collections'))})">导出</button>
+      <button onclick="call('POST','/api/steward/user/erasure-plan',{userId:val('userId'),collections:JSON.parse(val('collections'))})">注销影响</button>
+    </div>
+
+    <div class="card">
+      <h3>④ 配置快照 diff 与回滚 <span class="tag">管理员</span></h3>
+      <textarea id="cfgA" rows="2">{"rate":1.2,"limits":{"qps":20,"daily":1000}}</textarea>
+      <textarea id="cfgB" rows="2">{"rate":1.0,"limits":{"qps":10,"daily":1000}}</textarea>
+      <button onclick="cfg()">快照→Diff→回滚计划</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>结果</h3>
+    <div id="out" class="out">—</div>
+  </div>
+
+  <script>
+    const val = (id) => document.getElementById(id).value;
+    const out = (obj) => { document.getElementById('out').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); };
+    async function call(method, path, body) {
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = val('token').trim();
+        if (token) headers['Authorization'] = 'Bearer ' + token.replace(/^Bearer\s+/i, '');
+        const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+        const data = await res.json();
+        out({ status: res.status, data });
+      } catch (e) { out('请求失败: ' + e.message); }
+    }
+    async function backup() {
+      const manifest = await post('/api/steward/backup/manifest', {
+        tables: JSON.parse(val('tables')), options: { at: new Date().toISOString() },
+      });
+      if (manifest.status !== 200) return out(manifest);
+      const plan = await post('/api/steward/backup/restore-plan', { manifest: manifest.data });
+      out({ manifest: manifest.data, restorePlan: plan.data });
+    }
+    async function cfg() {
+      const snap = await post('/api/steward/config/snapshot', { config: JSON.parse(val('cfgB')), label: '稳定版' });
+      if (snap.status !== 200) return out(snap);
+      const diff = await post('/api/steward/config/diff', { from: JSON.parse(val('cfgA')), to: JSON.parse(val('cfgB')) });
+      const rb = await post('/api/steward/config/rollback-plan', { current: JSON.parse(val('cfgA')), target: snap.data });
+      out({ snapshot: snap.data, diff: diff.data, rollback: rb.data });
+    }
+    async function post(path, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      const token = val('token').trim();
+      if (token) headers['Authorization'] = 'Bearer ' + token.replace(/^Bearer\s+/i, '');
+      const res = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
+      return { status: res.status, data: await res.json() };
+    }
+  </script>
+</body>
+</html>

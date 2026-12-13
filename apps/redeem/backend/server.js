@@ -28,6 +28,9 @@ const createUsageDetailRouter = require('./routes/usage-detail');
 const createWorkspaceRouter = require('./routes/workspaces');
 const createReminderRouter = require('./routes/reminders');
 const createOpsRouter = require('./routes/ops');
+const createStewardRouter = require('./routes/steward');
+const { createPlayground } = require('./services/playground');
+const createPlaygroundRouter = require('./routes/playground');
 const business = require('./services/business-store');
 const reminders = require('./services/reminder-store');
 const usageLedger = require('./services/usage-ledger');
@@ -146,6 +149,9 @@ app.use('/api/usage-detail', createUsageDetailRouter({ requireAuth, usageSync })
 app.use('/api/reminders', createReminderRouter({ requireAuth, requireAdmin, reminders, usageLedger, cdb: cdbForInvite, notifier }));
 app.use('/api/workspaces', createWorkspaceRouter({ requireAuth, requireAdmin }));
 app.use('/api/ops', createOpsRouter({ requireAuth, requireAdmin }));
+app.use('/api/steward', createStewardRouter({ requireAuth, requireAdmin }));
+const playground = createPlayground({ credentials });
+app.use('/api/playground', createPlaygroundRouter({ requireAuth, playground }));
 wireAutoIssue(db);
 
 // Serve frontend pages

@@ -15,6 +15,7 @@ const createCommerceAdminRouter = require('./routes/commerce-admin');
 const createPaymentRouter = require('./routes/payment');
 const createRelayGatewayRouter = require('./routes/relay-gateway');
 const createRelayAdminRouter = require('./routes/relay-admin');
+const createRelayUserRouter = require('./routes/relay-user');
 const relayStore = require('./services/relay-store');
 const paymentService = require('./services/payment-service');
 const commerce = require('./services/commerce');
@@ -124,6 +125,8 @@ app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requ
 app.use('/api/payment', createPaymentRouter({ requireAuth, requireAdmin }));
 // 反代管理：OAuth 授权、账号池、网关 key、用量
 app.use('/api/relay-admin', createRelayAdminRouter({ requireAuth, requireAdmin, db }));
+// 反代用户侧：查看「我」的网关 key 与用量（只读，按登录身份归属）
+app.use('/api/relay-user', createRelayUserRouter({ requireAuth }));
 // 运营展示 + 充值续费（套餐目录/站点配置/已有令牌续费）
 // 邀请码解析器：下单预览时反查邀请人 user_id。commerce 未初始化邀请表时安全降级。
 const cdbForInvite = require('./services/commerce-db');

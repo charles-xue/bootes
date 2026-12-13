@@ -135,8 +135,14 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+      # 启用 HTTPS 时取消下面这行注释（详见 docs/HTTPS-SETUP.md）
+      # - "443:443"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      # 启用 HTTPS 时，把上面一行换成这三行：
+      # - ./nginx-https.conf:/etc/nginx/nginx.conf:ro
+      # - ./certs:/etc/letsencrypt:ro          # certbot 申请的证书目录
+      # - ./certbot-www:/var/www/certbot:ro    # HTTP-01 续期挑战目录
     depends_on:
       - shop
       - redeem

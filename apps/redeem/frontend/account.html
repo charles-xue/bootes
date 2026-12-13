@@ -101,6 +101,20 @@
       <h2 class="text-xl font-semibold mb-3">已发放的 API 令牌</h2>
       <div id="credList" class="space-y-3 mb-8"></div>
 
+      <h2 class="text-xl font-semibold mb-3">订阅账号反代网关</h2>
+      <div class="glass rounded-xl p-5 mb-8">
+        <p class="text-sm text-gray-300 mb-3">
+          用管理员发放的网关 key 调用 OpenAI 兼容接口。key 与额度由管理员分配，此处仅查看。
+        </p>
+        <div id="relayHelp" class="text-sm text-gray-400 mb-3"></div>
+        <div id="relayStatus" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div>
+        <div id="relayKeys" class="space-y-2 mb-4"></div>
+        <div id="relayUsage" class="text-sm text-gray-400"></div>
+        <p class="text-xs text-yellow-500/80 mt-4">
+          注意：订阅账号反代可能违反上游服务条款，请自行评估合规风险；账号被封风险由使用者承担。
+        </p>
+      </div>
+
       <h2 class="text-xl font-semibold mb-3">兑换记录</h2>
       <div id="orderList" class="space-y-3 mb-8"></div>
 
@@ -403,8 +417,42 @@
             </div>`).join('');
           document.getElementById('orderList').after(box);
         }
+        await loadRelayGateway();
       } catch (e) {
         console.error('商务面板加载失败', e);
+      }
+    }
+
+    // ===== 订阅账号反代网关（只读） =====
+    async function loadRelayGateway() {
+      try {
+        const [ov, help] = await Promise.all([
+          fetch('/api/relay-user/overview', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json()),
+          fetch('/api/relay-user/help', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
+        ]);
+        if (!ov.success) return;
+        const d = ov.data;
+        document.getElementById('relayStatus').innerHTML = `
+          <div class="glass rounded-lg p-3"><div class="text-xs text-gray-400">网关 key</div><div class="text-lg">${d.keyCount || 0}</div></div>
+          <div class="glass rounded-lg p-3"><div class="text-xs text-gray-400">总额度 / 已用</div><div class="text-lg">${d.totalUsed || 0}/${d.totalQuota || 0}</div></div>
+          <div class="glass rounded-lg p-3"><div class="text-xs text-gray-400">请求数 / tokens</div><div class="text-lg">${d.requests || 0} / ${d.tokens || 0}</div></div>
+          <div class="glass rounded-lg p-3"><div class="text-xs text-gray-400">网关状态</div><div class="text-lg ${d.gatewayReady ? 'text-green-400' : 'text-yellow-400'}">${d.gatewayReady ? '可用' : '未就绪'}</div></div>`;
+        document.getElementById('relayKeys').innerHTML = (d.keys || []).length
+          ? d.keys.map(k => `<div class="flex justify-between items-center py-2 text-sm border-t border-white/10">
+              <span>${esc(k.name)} <span class="text-gray-500">(${k.status})</span></span>
+              <span class="text-gray-400">${k.used}/${k.quota}</span>
+            </div>`).join('')
+          : '<div class="text-gray-500 text-sm">暂无网关 key，请联系管理员发放。</div>';
+        document.getElementById('relayUsage').textContent = d.requests
+          ? `成功请求 ${d.requests} 次，累计消耗 ${d.tokens || 0} tokens，成本约 ${yuan(d.costCents || 0)}。`
+          : '暂无调用记录。';
+        if (help.success) {
+          document.getElementById('relayHelp').innerHTML =
+            `调用地址：<code class="text-cyan-300">${(help.data.endpoints || []).join('、')}</code>　鉴权：<code class="text-cyan-300">${esc(help.data.authHeader || '')}</code>` +
+            (help.data.enabled ? '' : '<br><span class="text-yellow-500/80">网关尚未配置上游账号，当前不转发请求。</span>');
+        }
+      } catch (e) {
+        console.error('网关面板加载失败', e);
       }
     }
 

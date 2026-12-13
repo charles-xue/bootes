@@ -70,6 +70,9 @@ docker-compose up -d
 | One API | http://你的IP/api/ | root / 123456 |
 | 商城后台 | http://你的IP/admin | 自行注册 |
 | 兑换后台 | http://你的IP/redeem/admin.html | 见下方说明 |
+| 自研反代网关 | http://你的IP/relay/v1/chat/completions | 需管理员发 key |
+
+> **路由说明**：nginx 把 `/api/<兑换模块>`（auth/redeem/commerce/payment/relay-admin/relay-user/workspaces/ops 等）转到兑换系统，`/api/<其他>` 和 `/v1/*` 归 One API，`/relay/v1/*` 转到自研反代网关。生产环境须启用 HTTPS（见 `docs/HTTPS-SETUP.md`），否则支付宝回调与 OAuth 不工作。
 
 ### 3. 初始配置
 
@@ -188,6 +191,32 @@ async function processRecharge(order, channel) {
   }
 </script>
 ```
+
+## 运维
+
+### 数据备份
+
+所有 SQLite 库都开着 WAL 模式，**不要直接 `cp *.db`**（会丢未 checkpoint 的事务）。用内置脚本做一致性快照：
+
+```bash
+# 本地直连部署（数据在 apps/data）
+node scripts/backup-db.js
+
+# Docker 部署（数据在 redeem-data）
+node scripts/backup-db.js --src ./redeem-data --dst ./backups --keep 14
+```
+
+脚本用 `VACUUM INTO` 生成含 WAL 的完整快照，按时间戳分目录，自动保留最近 `--keep` 批（默认 7）。建议加 crontab 定时执行：
+
+```bash
+0 4 * * * cd /path/to/bootes && node scripts/backup-db.js --src ./redeem-data >> /var/log/bootes-backup.log 2>&1
+```
+
+恢复：停服务 → 用对应快照覆盖 `apps/data/`（或 `redeem-data/`）下的 `.db` 文件 → 重启。
+
+### 启用 HTTPS
+
+见 `docs/HTTPS-SETUP.md`（certbot + nginx-https.conf，含回调地址改写清单）。
 
 ## 常见问题
 

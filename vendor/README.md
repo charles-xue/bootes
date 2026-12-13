@@ -20,6 +20,7 @@
 | `sub2api/` | Wei-Shaw/sub2api | **LGPL-3.0** | 订阅额度分发网关 | `source/` (4992 文件) | `REFERENCE.md` |
 | `sub2api-relay/` | AuuCoder/sub2api-relay | **无 LICENSE** | ⭐ 与 bootes 业务几乎重合的「发卡+兑换+额度+审计」全栈站 | `source/` (40 文件) | `REFERENCE.md` |
 | `newapi-subscription-redeemer/` | hl128k/newapi-subscription-redeemer | MIT | 兑换码→订阅激活桥接（三态状态机） | `source/` (19 文件) | `REFERENCE.md` |
+| `newapi-batch-redeem/` | q1085909155/newapi-batch-redeem | Apache-2.0 | 批量兑换码 CLI（频率控制/结果报告） | `source/` (6 文件) | `REFERENCE.md` |
 
 > 每个 `REFERENCE.md` 记录了「值得借鉴的点（按对 bootes 的价值排序）」，是忒修斯式迭代的输入。其中 `sub2api-relay` 的数据模型（Template/Order/Cdk/UsageRecord/SiteSettings）对业务迭代价值最高。
 

@@ -8,16 +8,18 @@
 
 自研代码统一放 `apps/`（当前为 `apps/redeem/` 兑换系统）。
 
-## 竞品参考档案（只读，非源码）
+## 竞品源码 + 参考档案（全部只读）
 
-以下目录是**竞品资料快照**（README 要点 + 架构分析），不是完整源码 clone——本机 shell 网络被代理拦截，无法 `git clone`，故通过 GitHub 工具通道抓取原始 README 后整理。每份档案标注来源、许可证与可借鉴点，供「忒修斯式迭代」参考。**只借鉴设计思路，不复制代码**（尤其注意 AGPL/LGPL 的开源义务）。
+2026-12-13 网络恢复后，以下竞品均已 `git clone --depth 1` 拉取真实源码到各自 `source/` 子目录（`.git` 已移除作为普通源码存档），并配 `REFERENCE.md` 记录来源、许可证、可借鉴业务点与合规义务。**只借鉴业务设计，不复制代码**（尤其注意 AGPL/LGPL/无 LICENSE 的义务）。
 
-| 目录 | 项目 | 许可证 | 定位 | 档案 |
-|---|---|---|---|---|
-| `one-api/` | songquanpeng/one-api | MIT | 中转底座（bootes 实际使用） | `REFERENCE.md` |
-| `new-api/` | QuantumNous/new-api | **AGPL-3.0** | 插件化商业增强网关 | `REFERENCE.md` |
-| `one-hub/` | MartialBE/one-hub | MIT 系 | 统计/运维/商业化增强 | `REFERENCE.md` |
-| `sub2api/` | Wei-Shaw/sub2api | **LGPL-3.0** | 订阅额度分发网关 | `REFERENCE.md` |
+| 目录 | 项目 | 许可证 | 定位 | 源码 | 档案 |
+|---|---|---|---|---|---|
+| `one-api/` | songquanpeng/one-api | MIT | 中转底座（bootes 实际使用） | 源码存档 | `REFERENCE.md` |
+| `new-api/` | QuantumNous/new-api | **AGPL-3.0** | 插件化商业增强网关 | `source/` (2880 文件) | `REFERENCE.md` |
+| `one-hub/` | MartialBE/one-hub | MIT 系 | 统计/运维/商业化增强 | `source/` (790 文件) | `REFERENCE.md` |
+| `sub2api/` | Wei-Shaw/sub2api | **LGPL-3.0** | 订阅额度分发网关 | `source/` (4992 文件) | `REFERENCE.md` |
+| `sub2api-relay/` | AuuCoder/sub2api-relay | **无 LICENSE** | ⭐ 与 bootes 业务几乎重合的「发卡+兑换+额度+审计」全栈站 | `source/` (40 文件) | `REFERENCE.md` |
+| `newapi-subscription-redeemer/` | hl128k/newapi-subscription-redeemer | MIT | 兑换码→订阅激活桥接（三态状态机） | `source/` (19 文件) | `REFERENCE.md` |
 
-> 各自 `REFERENCE.md` 记录了「值得借鉴的点（按对 bootes 的价值排序）」，是下一轮迭代的输入。
+> 每个 `REFERENCE.md` 记录了「值得借鉴的点（按对 bootes 的价值排序）」，是忒修斯式迭代的输入。其中 `sub2api-relay` 的数据模型（Template/Order/Cdk/UsageRecord/SiteSettings）对业务迭代价值最高。
 

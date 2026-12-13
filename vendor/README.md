@@ -23,4 +23,6 @@
 | `newapi-batch-redeem/` | q1085909155/newapi-batch-redeem | Apache-2.0 | 批量兑换码 CLI（频率控制/结果报告） | `source/` (6 文件) | `REFERENCE.md` |
 
 > 每个 `REFERENCE.md` 记录了「值得借鉴的点（按对 bootes 的价值排序）」，是忒修斯式迭代的输入。其中 `sub2api-relay` 的数据模型（Template/Order/Cdk/UsageRecord/SiteSettings）对业务迭代价值最高。
+>
+> **`DEEP-DIVE.md`** 是逐源码研读后的**跨竞品深度对比**：业务链覆盖矩阵、套餐/订单/用量/子Key 模型差异、状态机对比，以及哪些已吸收、哪些属业务决策/架构边界（附理由）。"吃透竞品"从这份文档开始。
 

@@ -74,6 +74,8 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/channel', channelRoutes);
 // 用户中心 + One API 令牌自动发放（新增能力，独立于上游兑换流程）
 app.use('/api/account', createAccountRouter({ db, requireAuth, requireAdmin }));
+// 令牌额度闭环 + 财务对账导出（独立于 commerce 的用户消费用量）
+app.use('/api/finance', createFinanceRouter({ db, requireAuth, requireAdmin }));
 // 商务域：用户侧 + 管理侧
 app.use('/api/commerce', createCommerceRouter({ db, requireAuth }));
 app.use('/api/commerce-admin', createCommerceAdminRouter({ db, requireAuth, requireAdmin }));

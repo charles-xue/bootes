@@ -202,7 +202,13 @@
 
       <!-- Footer -->
       <div class="mt-8 text-center text-gray-500 text-sm">
-        <p>如有疑问，请联系客服</p>
+        <p id="footerHelp">如有疑问，请联系客服</p>
+      </div>
+
+      <!-- 公开套餐目录（后台可配置） -->
+      <div class="mt-10 w-full max-w-3xl">
+        <h3 class="text-lg font-semibold text-center mb-4 text-gray-300">可选套餐</h3>
+        <div id="planCatalog" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
       </div>
     </div>
   </div>
@@ -267,6 +273,39 @@
     document.getElementById('codeInput').addEventListener('keypress', function(e) {
       if (e.key === 'Enter') verifyCode();
     });
+
+    // 站点配置 + 公开套餐目录（后台可配，前端零硬编码）
+    (async function loadSiteAndPlans() {
+      try {
+        const [siteRes, plansRes] = await Promise.all([
+          fetch('/api/business/site'), fetch('/api/business/plans')
+        ]);
+        const site = (await siteRes.json()).data || {};
+        if (site.site_title) document.title = site.site_title;
+        if (site.help_content) document.getElementById('footerHelp').textContent = site.help_content;
+        const plans = (await plansRes.json()).data || [];
+        const box = document.getElementById('planCatalog');
+        box.innerHTML = '';
+        plans.forEach(p => {
+          const div = document.createElement('div');
+          div.className = 'glass rounded-xl p-5';
+          const meta = p.duration_days ? `${p.duration_days} 天有效期` : (p.quota ? `${p.quota} 额度` : '额度包');
+          div.innerHTML = `
+            <div class="font-medium text-green-300">${escapeHtml(p.name)}</div>
+            <div class="text-sm text-gray-400 mt-1">${escapeHtml(meta)}</div>
+            <div class="text-xs text-gray-500 mt-2">${escapeHtml(p.description || '')}</div>
+            <div class="text-xl font-bold text-white mt-3">¥${Number(p.price || 0).toFixed(2)}</div>`;
+          box.appendChild(div);
+        });
+        if (!plans.length) box.innerHTML = '<p class="text-gray-500 text-sm text-center col-span-3">暂无在售套餐</p>';
+      } catch (e) { /* 公开信息加载失败不影响兑换主流程 */ }
+    })();
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s ?? '';
+      return d.innerHTML;
+    }
 
     // 顶部导航：反映登录态
     (function renderNav() {

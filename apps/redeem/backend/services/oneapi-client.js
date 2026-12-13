@@ -102,4 +102,47 @@ async function createToken({ name, remainQuota, expiredTime, models }) {
   };
 }
 
-module.exports = { isConfigured, configFromEnv, login, createToken, fetchJson };
+// 更新令牌额度/过期时间：PUT /api/token/（One API UpdateToken）。
+// 用于「充值续费」——对已发放的令牌叠加额度或延长有效期，而不是再建一个新令牌。
+// 注意 body 必须带全 name/remain_quota/expired_time/unlimited_quota/models，
+// 否则 One API 会用零值覆盖已有字段（见 vendor/one-api/controller/token.go UpdateToken）。
+async function updateToken({ id, name, remainQuota, expiredTime, unlimitedQuota, models }) {
+  const cfg = configFromEnv();
+  if (!cfg.baseUrl) throw new Error('ONEAPI_BASE_URL 未配置');
+  if (!cfg.sessionCookie && !cfg.password) {
+    throw new Error('ONEAPI_SESSION_COOKIE 或 ONEAPI_ADMIN_PASSWORD 未配置');
+  }
+  let session = cfg.sessionCookie;
+  if (!session) session = await login(cfg);
+  const cookie = cookieHeader(cfg, session);
+  if (!cookie) {
+    throw new Error('无法获取 One API 管理员会话，请在 .env 设置 ONEAPI_SESSION_COOKIE');
+  }
+  if (!id) throw new Error('updateToken 缺少令牌 id');
+
+  const body = {
+    id: Number(id),
+    name: String(name || 'redeem').slice(0, 30),
+    remain_quota: Number(remainQuota) || 0,
+    expired_time: Number(expiredTime) || -1,
+    unlimited_quota: Boolean(unlimitedQuota),
+  };
+  if (models) body.models = String(models);
+
+  const { payload } = await fetchJson(`${cfg.baseUrl}/api/token/`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify(body),
+  });
+  if (!payload.success) {
+    throw new Error(`One API 更新令牌失败: ${payload.message || '未知错误'}`);
+  }
+  return {
+    id: payload.data?.id ?? Number(id),
+    name: payload.data?.name,
+    remainQuota: payload.data?.remain_quota,
+    expiredTime: payload.data?.expired_time,
+  };
+}
+
+module.exports = { isConfigured, configFromEnv, login, createToken, updateToken, fetchJson };

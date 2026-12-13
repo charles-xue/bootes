@@ -7,8 +7,10 @@ const oneapi = require('./oneapi-client');
 const credentials = require('./credential-store');
 
 async function autoIssueOnCompletion(order) {
-  if (!oneapi.isConfigured()) return { skipped: true, reason: 'One API 未配置' };
   if (!order || order.status !== 'completed') return { skipped: true, reason: '订单未完成' };
+  // 续费订单复用已有令牌（在 business/recharge 里直接 updateToken），不能再建新令牌。
+  if (order.channel === 'recharge') return { skipped: true, reason: '续费订单复用已有令牌' };
+  if (!oneapi.isConfigured()) return { skipped: true, reason: 'One API 未配置' };
   try {
     const issued = await oneapi.createToken({
       name: `redeem:${String(order.order_id).slice(0, 8)}`,

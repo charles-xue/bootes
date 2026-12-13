@@ -56,15 +56,20 @@ function markFailed({ orderId, provider = 'oneapi', error }) {
   `).run(orderId, provider, String(error || '').slice(0, 500));
 }
 
-// 用户只能看到自己的凭据（按 user_id；未登录订单按 email 匹配，避免越权）
-function listForUser(userId, email, limit = 50) {
+// 用户只能看到自己的凭据。
+// 安全：归属只认 user_id（下单时由服务端从登录态绑定，用户无法伪造）。
+// 曾按 email 匹配，但充值目标邮箱由用户自填、注册又不验证邮箱所有权，
+// 攻击者注册受害者邮箱即可读取他人 API key —— 属越权漏洞，已移除。
+// email 参数保留仅为兼容旧调用方，不参与归属判断。
+function listForUser(userId, _email, limit = 50) {
+  if (!userId) return []; // 未登录/无归属不返回任何凭据
   const stmt = db.prepare(`
     SELECT id, order_id, provider, api_key, token_id, token_name, remain_quota, status, error_message, created_at
     FROM credentials
-    WHERE user_id = ? OR (email IS NOT NULL AND email = ?)
+    WHERE user_id = ?
     ORDER BY id DESC LIMIT ?
   `);
-  return stmt.all(userId, email || '', Math.max(1, Math.min(limit, 200)));
+  return stmt.all(userId, Math.max(1, Math.min(limit, 200)));
 }
 
 function listForOrder(orderId) {

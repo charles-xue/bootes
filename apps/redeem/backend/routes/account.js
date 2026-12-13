@@ -16,10 +16,13 @@ module.exports = function createAccountRouter({ db, requireAuth, requireAdmin })
   router.get('/me', requireAuth, (req, res) => {
     try {
       const user = req.user;
+      // 归属只认 user_id（服务端下单时从登录态绑定）。
+      // 不可用 account_email 匹配：它是充值目标邮箱、由用户自填且注册不验邮箱，
+      // 用它做归属会让攻击者注册受害者邮箱读取他人订单与 API key。
       const orders = (db.getOrders(200, 0) || []).filter(
-        (o) => o.user_id === user.id || o.account_email === user.email
+        (o) => o.user_id === user.id
       );
-      const creds = credentials.listForUser(user.id, user.email);
+      const creds = credentials.listForUser(user.id);
       // 不回传 user_session（可能含第三方会话凭证）
       const safeOrders = orders.map((o) => ({
         orderId: o.order_id,
@@ -49,9 +52,8 @@ module.exports = function createAccountRouter({ db, requireAuth, requireAdmin })
       const order = db.getOrder(req.params.orderId);
       if (!order) return res.status(404).json({ error: '订单不存在' });
       const user = req.user;
-      const isOwner =
-        (order.user_id && order.user_id === user.id) ||
-        (order.account_email && order.account_email === user.email);
+      // 同上：仅按 user_id 归属，管理员可全局查看
+      const isOwner = Boolean(order.user_id && order.user_id === user.id);
       if (!isOwner && user.role !== 'admin') {
         return res.status(403).json({ error: '无权查看该订单的凭据' });
       }
